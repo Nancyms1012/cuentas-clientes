@@ -247,6 +247,7 @@ click($('[data-acc=alternar-cuenta]'));
 
 // ---- ajustes
 click($('#nav [data-vista=ajustes]'));
+ok($$('.ajustes-grid > div').length === 2 && $$('.ajustes-grid > div')[0].textContent.includes('Mi negocio') && $$('.ajustes-grid > div')[1].textContent.includes('Respaldo') && $$('.ajustes-grid .tarjeta').length === 4, 'Ajustes en dos columnas con sus cuatro tarjetas');
 poner('#a-negocio', 'Mi Tienda', undefined); poner('#a-hora', '08:15'); $('#a-rec').checked = true;
 click($('[data-acc=guardar-ajustes]'));
 ok(await esperar(() => [...$$('.toast')].some((t) => t.textContent.includes('Ajustes guardados'))), 'guardar ajustes');

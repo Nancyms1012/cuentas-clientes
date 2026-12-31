@@ -117,3 +117,7 @@ tr.hoy .estado{color:var(--amarillo);font-weight:700}
 .cliente-card .s{font-size:.8rem;color:var(--gris)}
 .cliente-card .cc-saldo{margin-top:.3rem;display:flex;justify-content:space-between;align-items:baseline;gap:.3rem}
 .cliente-card .cc-saldo small{font-size:.72rem;color:var(--gris);text-transform:uppercase}
+
+.ajustes-grid{display:grid;grid-template-columns:1fr;gap:0 1rem;align-items:start}
+@media(min-width:600px){.ajustes-grid{grid-template-columns:1fr 1fr}}
+.ajustes-grid>div{min-width:0}

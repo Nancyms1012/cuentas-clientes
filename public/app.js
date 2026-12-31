@@ -206,7 +206,7 @@
   }
   function vistaAjustes() {
     const cfg = S.config, modo = window.modoPanel.get();
-    return `<div class="tarjeta"><h2>Mi negocio</h2>
+    return `<div class="ajustes-grid"><div><div class="tarjeta"><h2>Mi negocio</h2>
       <label for="a-negocio">Nombre (sale en los comprobantes)</label><input type="text" id="a-negocio" maxlength="60" value="${esc(cfg.negocio)}">
       <label for="a-prefijo">Código de país para WhatsApp</label><input type="text" id="a-prefijo" inputmode="numeric" maxlength="4" value="${esc(cfg.prefijo)}">
       <p class="nota">Costa Rica es 506. Se agrega solo a los números de 8 dígitos.</p>
@@ -214,13 +214,13 @@
       <label class="chip"><input type="checkbox" id="a-rec" ${cfg.recordatorio.activo ? 'checked' : ''}> Recibir cada día el resumen de lo que corresponde cobrar</label>
       <label for="a-hora">Hora de envío (hora de Costa Rica)</label><input type="time" id="a-hora" value="${esc(cfg.recordatorio.hora)}">
       <p class="nota">Solo se envía si ese día hay algo atrasado o por cobrar. Llega a ${esc(S.cuenta.email)}.${S.correoActivo ? '' : ' <b>El envío de correos aún no está activado.</b>'}</p>
-      <div class="fila" style="margin-top:.6rem"><button class="btn" data-acc="guardar-ajustes">Guardar</button><button class="btn sec" data-acc="correo-prueba">Enviar correo de prueba</button></div></div>
-      <div class="tarjeta"><h2>Apariencia</h2><select id="a-modo"><option value="claro"${modo === 'claro' ? ' selected' : ''}>Claro</option><option value="oscuro"${modo === 'oscuro' ? ' selected' : ''}>Oscuro</option><option value="auto"${modo === 'auto' ? ' selected' : ''}>Automático (como el celular)</option></select></div>
+      <div class="fila" style="margin-top:.6rem"><button class="btn" data-acc="guardar-ajustes">Guardar</button><button class="btn sec" data-acc="correo-prueba">Enviar correo de prueba</button></div></div></div>
+      <div><div class="tarjeta"><h2>Apariencia</h2><select id="a-modo"><option value="claro"${modo === 'claro' ? ' selected' : ''}>Claro</option><option value="oscuro"${modo === 'oscuro' ? ' selected' : ''}>Oscuro</option><option value="auto"${modo === 'auto' ? ' selected' : ''}>Automático (como el celular)</option></select></div>
       <div class="tarjeta"><h2>Respaldo</h2><p class="nota">Guardá una copia de todos tus clientes, cuentas, abonos y fotos. Hacela de vez en cuando.</p>
       <div class="fila"><button class="btn sec" data-acc="exportar">📤 Descargar respaldo</button><button class="btn sec" data-acc="importar">📥 Restaurar respaldo</button></div><input type="file" id="a-archivo" accept="application/json,.json" class="oculto"></div>
       <div class="tarjeta"><h2>Mi cuenta</h2><p class="nota">${esc(S.cuenta.email)}</p>
       <div class="fila"><button class="btn sec chico" data-acc="cambiar-clave">Cambiar contraseña</button><button class="btn sec chico" data-acc="cambiar-correo">Cambiar correo</button><button class="btn rojo chico" data-acc="salir">Cerrar sesión</button></div>
-      <p class="nota" style="margin-top:.8rem"><b>Instalar en el celular:</b> en iPhone abrí esta página en Safari, tocá Compartir y “Agregar a pantalla de inicio”. En Android, menú ⋮ y “Instalar app”.</p></div>`;
+      <p class="nota" style="margin-top:.8rem"><b>Instalar en el celular:</b> en iPhone abrí esta página en Safari, tocá Compartir y “Agregar a pantalla de inicio”. En Android, menú ⋮ y “Instalar app”.</p></div></div></div>`;
   }
 
   /* ---------- ventanas ---------- */
