@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Cuentas de Clientes</title>
 <script src="modo.js?v=1"></script>
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
@@ -63,22 +63,24 @@
 
 <!-- La app -->
 <div id="app" class="oculto">
+  <div class="cabecera">
   <header class="top">
     <button class="atras oculto" id="btn-atras" aria-label="Volver">‹</button>
     <h1 id="titulo">Cuentas</h1>
     <span id="guardado"></span>
   </header>
-  <main id="contenido"></main>
-  <nav class="inferior" id="nav">
-    <button data-vista="hoy" class="activa"><span>📅</span>Hoy<b class="badge oculto" id="b-hoy"></b></button>
-    <button data-vista="clientes"><span>📁</span>Clientes</button>
-    <button data-vista="ajustes"><span>⚙️</span>Ajustes</button>
+  <nav class="tabs" id="nav" aria-label="Menú">
+    <button data-vista="hoy" class="activa">📅 Hoy<b class="badge oculto" id="b-hoy"></b></button>
+    <button data-vista="clientes">📁 Clientes</button>
+    <button data-vista="ajustes">⚙️ Ajustes</button>
   </nav>
+  </div>
+  <main id="contenido"></main>
 </div>
 <div id="modales"></div>
 
 <script src="logica.js?v=4"></script>
 <script src="ver-clave.js?v=1"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
