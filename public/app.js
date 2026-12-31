@@ -161,14 +161,15 @@
     const q = V.buscar.trim().toLowerCase();
     const lista = S.clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q) || (c.telefono || '').includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     if (!lista.length) return `<p class="vacio-msg">${S.clientes.length ? 'No hay clientes con ese nombre.' : 'Todavía no tenés clientes. Tocá “+ Cliente”.'}</p>`;
-    return lista.map((c) => {
+    return '<div class="clientes-grid">' + lista.map((c) => {
       const rs = cuentasDe(c.id).map((x) => L.resumen(x, hoy()));
       const act = rs.filter((r) => r.activa), saldo = act.reduce((s, r) => s + r.saldo, 0), atras = rs.some((r) => r.estado === 'atrasada');
-      return `<div class="fila-item" data-acc="ver-cliente" data-id="${esc(c.id)}"><div class="mini carpeta">📁</div>
-        <div class="cuerpo"><div class="t">${esc(c.nombre)}${atras ? '<span class="etiqueta rojo">Atrasada</span>' : ''}</div>
-        <div class="s">${act.length} ${act.length === 1 ? 'cuenta activa' : 'cuentas activas'}${rs.length > act.length ? ' · ' + (rs.length - act.length) + ' cerradas' : ''}</div></div>
-        <div style="text-align:right"><small class="nota">Saldo</small><div><b>${D(saldo)}</b></div></div></div>`;
-    }).join('');
+      return `<div class="cliente-card${atras ? ' atrasada' : ''}" data-acc="ver-cliente" data-id="${esc(c.id)}">
+        <div class="cc-top"><span class="carpeta">📁</span>${atras ? '<span class="etiqueta rojo">Atrasada</span>' : ''}</div>
+        <div class="cc-nombre">${esc(c.nombre)}</div>
+        <div class="s">${act.length} ${act.length === 1 ? 'cuenta activa' : 'cuentas activas'}${rs.length > act.length ? ' · ' + (rs.length - act.length) + ' cerradas' : ''}</div>
+        <div class="cc-saldo"><small>Saldo</small><b>${D(saldo)}</b></div></div>`;
+    }).join('') + '</div>';
   }
   function vistaCliente(c) {
     const cs = cuentasDe(c.id).map((x) => ({ x, r: L.resumen(x, hoy()) })).sort((a, b) => (b.r.activa - a.r.activa) || (b.x.creada - a.x.creada));

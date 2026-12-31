@@ -235,6 +235,7 @@ ok($('#contenido').textContent.includes('No tenés cobros atrasados ni para hoy'
 // ---- clientes
 click($('#nav [data-vista=clientes]'));
 ok($('#lista-clientes').textContent.includes('Ana Pérez') && $('#lista-clientes').textContent.includes('0 cuentas activas'), 'lista de clientes con cuentas activas');
+ok($('#lista-clientes .clientes-grid') && $$('#lista-clientes .cliente-card').length === 1, 'clientes en una cuadrícula de tarjetas');
 poner('#buscar', 'zzz'); ok($('#lista-clientes').textContent.includes('No hay clientes'), 'buscar sin resultados');
 poner('#buscar', 'ana'); ok($('#lista-clientes').textContent.includes('Ana Pérez'), 'buscar por nombre');
 click($('[data-acc=ver-cliente]')); ok(!!$('#btn-atras') && !$('#btn-atras').classList.contains('oculto'), 'botón volver visible');
