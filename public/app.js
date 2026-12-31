@@ -190,13 +190,13 @@
       <div class="barra"><i style="width:${pct}%"></i></div><p class="nota" style="margin:.3rem 0 0">${pct}% pagado</p>
       ${r.vencido > 0 ? `<p style="color:var(--rojo);font-weight:700;margin:.6rem 0 0">Atrasado: ${D(r.vencido)} (${r.diasAtraso} ${r.diasAtraso === 1 ? 'día' : 'días'})</p>` : ''}
       ${r.activa && r.proxima ? `<p style="margin:.4rem 0 0">Próximo pago: <b>${L.fechaCorta(r.proxima.fecha)}</b> · ${D(r.proxima.falta)}</p>` : ''}</div>`;
-    h += `<div class="fila" style="margin-bottom:1rem">${r.saldo >= 0.005 ? '<button class="btn" data-acc="abonar" data-id="' + esc(c.id) + '">💵 Registrar abono</button>' : ''}<button class="btn sec" data-acc="estado-cuenta">📲 Estado de cuenta</button></div>`;
+    h += `<div class="fila" style="margin-bottom:1rem">${r.saldo >= 0.005 ? '<button class="btn" data-acc="abonar" data-id="' + esc(c.id) + '">💵 Registrar abono</button>' : ''}<button class="btn sec" data-acc="estado-cuenta">📲 Estado de cuenta</button><button class="btn sec" data-acc="editar-cuenta">✏️ Editar</button></div>`;
     h += `<div class="tarjeta"><h2>Abonos (${abonos.length})</h2>`;
     h += abonos.length ? `<table class="lista">${abonos.map((a) => `<tr><td>${L.fechaCorta(a.fecha)}<div class="nota">Recibo ${a.nro}${a.nota ? ' · ' + esc(a.nota) : ''}</div></td><td class="der"><b>${D(a.monto)}</b></td>
       <td class="der"><button class="btn chico sec" data-acc="comprobante" data-id="${esc(a.id)}" aria-label="Comprobante">🧾</button> <button class="btn chico sec" data-acc="editar-abono" data-id="${esc(a.id)}" aria-label="Editar abono">✏️</button></td></tr>`).join('')}</table>` : '<p class="nota">Todavía no hay abonos.</p>';
     h += `</div><div class="tarjeta"><h2>Calendario de pagos</h2><table class="lista">${r.cuotas.map((q) => `<tr class="${q.estado}"><td>${q.n}. ${L.fechaCorta(q.fecha)}</td><td class="der">${D(q.monto)}</td>
       <td class="der estado">${{ pagada: '✓ Pagada', vencida: q.parcial ? 'Falta ' + D(q.falta) : 'Atrasada', hoy: q.parcial ? 'Hoy · falta ' + D(q.falta) : 'Hoy', pendiente: q.parcial ? 'Falta ' + D(q.falta) : '' }[q.estado]}</td></tr>`).join('')}</table></div>`;
-    h += `<div class="fila" style="justify-content:center"><button class="btn chico sec" data-acc="editar-cuenta">✏️ Editar cuenta</button><button class="btn chico sec" data-acc="alternar-cuenta">${c.estado === 'cancelada' ? 'Reactivar' : 'Cancelar cuenta'}</button><button class="btn chico rojo" data-acc="borrar-cuenta">Eliminar</button></div>`;
+    h += `<div class="fila" style="justify-content:center"><button class="btn chico sec" data-acc="alternar-cuenta">${c.estado === 'cancelada' ? 'Reactivar' : 'Cancelar cuenta'}</button><button class="btn chico rojo" data-acc="borrar-cuenta">Eliminar</button></div>`;
     return h;
   }
   function vistaAjustes() {
