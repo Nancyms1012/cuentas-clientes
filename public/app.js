@@ -256,7 +256,7 @@
     const nuevaArt = () => ({ id: nuevoId(), nombre: '', cantidad: 1, precio: 0, tieneImg: false, img: null, quitar: false });
     const arts = c ? c.articulos.map((a) => Object.assign({}, a, { img: null, quitar: false })) : [nuevaArt()];
     const sugs = {};
-    let ultimo = 'n', primerTocado = !!c, totalTocado = !!c;
+    let ultimo = c ? 'cuota' : 'n', primerTocado = !!c, totalTocado = !!c; // al editar, el monto de cada pago guardado manda
     const f = modal(`<h2>${c ? 'Editar cuenta' : 'Nueva cuenta'}</h2><form>
       <div id="c-arts"></div>
       <button type="button" class="btn chico sec" id="c-mas">+ Agregar otro artículo</button>

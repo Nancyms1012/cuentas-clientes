@@ -161,6 +161,14 @@ click($('[data-acc=editar-cuenta]')); fd = $('.fondo-modal'); ok($('#c-dias', fd
 click($('.fondo-modal [data-cerrar]'));
 click($('[data-acc=borrar-cuenta]'));
 await esperar(() => $('#guardado').textContent.includes('Guardado'));
+// ---- editar no cambia el monto de cada pago (85.000 en 9 pagos de 10.000, el último de 5.000)
+{ const c9 = { id: 'cuenta-edicion1', clienteId: w.__app.S.clientes[0].id, articulos: [{ id: 'art-edicion-01', nombre: 'Perfume 212', cantidad: 1, precio: 0, tieneImg: false }], articulo: 'Perfume 212', detalle: '', frecuencia: 'quincenal', diasMes: [], primerPago: '2030-01-10', total: 85000, cuota: 10000, estado: 'activa', creada: 1, abonos: [] };
+  w.__app.S.cuentas.push(c9); w.__app.ir('cuenta', c9.clienteId, c9.id);
+  click($('[data-acc=editar-cuenta]')); const fe = $('.fondo-modal');
+  ok($('#c-cuota', fe).value === '10000' && $('#c-n', fe).value === '9', 'al editar se conserva el monto de cada pago (10000 en 9 pagos)');
+  poner('#c-total', '90000', fe); ok($('#c-cuota', fe).value === '10000' && $('#c-n', fe).value === '9', 'cambiar el total mantiene el pago y recalcula la cantidad');
+  click($('.fondo-modal [data-cerrar]'));
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.id !== c9.id); w.__app.ir('clientes'); }
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');
