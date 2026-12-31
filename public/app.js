@@ -10,7 +10,7 @@
   const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const D = (n) => L.dinero(n);
   const CLAVE_SES = 'cuentas_sesion';
-  const FREC = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual' };
+  const FREC = L.FRECUENCIAS;
   const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 
   const S = { sesion: null, rev: 0, config: { negocio: '', prefijo: '506', recordatorio: { activo: true, hora: '07:30' } }, clientes: [], cuentas: [], cuenta: null, correoActivo: false, imagenesActivas: false };
@@ -184,7 +184,7 @@
     if (c.articulos.length === 1 && c.articulos[0].tieneImg) h += `<img class="foto-grande" data-img="${esc(c.articulos[0].id)}" src="${PIXEL}" alt="">`;
     else if (c.articulos.length > 1) h += `<div class="tarjeta"><h2>Artículos (${c.articulos.length})</h2>${c.articulos.map((a) => `<div class="fila" style="padding:.35rem 0;flex-wrap:nowrap"><div class="mini">${a.tieneImg ? `<img data-img="${esc(a.id)}" src="${PIXEL}" alt="">` : '📦'}</div><div style="flex:1;min-width:0"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? ' × ' + a.cantidad : ''}</div>${a.precio ? `<div class="nota">${D(a.precio)} c/u</div>` : ''}</div>`).join('')}</div>`;
     h += `<div class="tarjeta"><div class="fila entre"><h2 style="margin:0">${esc(c.articulo)}</h2>${etiquetaEstado(r)}</div>
-      <p class="nota" style="margin:.2rem 0"><a href="#" data-acc="ver-cliente" data-id="${esc(c.clienteId)}">📁 ${esc(cli.nombre)}</a> · ${FREC[c.frecuencia]} de ${D(c.cuota)}</p>
+      <p class="nota" style="margin:.2rem 0"><a href="#" data-acc="ver-cliente" data-id="${esc(c.clienteId)}">📁 ${esc(cli.nombre)}</a> · ${esc(L.descFrecuencia(c))} · ${D(c.cuota)} por pago</p>
       ${c.detalle ? `<p class="nota" style="white-space:pre-wrap">${esc(c.detalle)}</p>` : ''}
       <div class="cifras"><div><small>Total</small><b>${D(r.total)}</b></div><div><small>Abonado</small><b>${D(r.pagado)}</b></div><div><small>Saldo</small><b>${D(r.saldo)}</b></div></div>
       <div class="barra"><i style="width:${pct}%"></i></div><p class="nota" style="margin:.3rem 0 0">${pct}% pagado</p>
@@ -264,7 +264,11 @@
       <div class="dos"><div><label>Monto total (₡)</label><input type="number" id="c-total" inputmode="decimal" min="1" step="any" required value="${c ? c.total : ''}"></div>
       <div><label>Forma de pago</label><select id="c-frec">${Object.keys(FREC).map((k) => `<option value="${k}"${k === frec0 ? ' selected' : ''}>${FREC[k]}</option>`).join('')}</select></div></div>
       <p class="nota" id="c-suma"></p>
-      <label>Fecha del primer pago</label><input type="date" id="c-primer" required value="${c ? c.primerPago : L.fechaPago(hoy(), frec0, 1)}">
+      <div id="c-dias-caja" class="${frec0 === 'dias' ? '' : 'oculto'}"><label>Días del mes en que se paga</label>
+        <input type="text" id="c-dias" inputmode="numeric" placeholder="15, 30" value="${esc(c && c.frecuencia === 'dias' ? c.diasMes.join(', ') : '15, 30')}">
+        <div class="fila" style="margin-top:.3rem"><button type="button" class="btn chico sec" data-dias="15, 30">15 y 30</button><button type="button" class="btn chico sec" data-dias="1, 15">1 y 15</button><button type="button" class="btn chico sec" data-dias="5, 20">5 y 20</button><button type="button" class="btn chico sec" data-dias="30">Solo 30</button></div>
+        <p class="nota">Hasta 4 días, separados por coma. Si un mes no tiene ese día (30 en febrero), se paga el último día del mes.</p></div>
+      <label id="c-primer-et">Fecha del primer pago</label><input type="date" id="c-primer" required value="${c ? c.primerPago : (frec0 === 'dias' ? hoy() : L.fechaPago(hoy(), frec0, 1))}">
       <div class="dos"><div><label>Cantidad de pagos</label><input type="number" id="c-n" inputmode="numeric" min="1" max="${L.MAX_PAGOS}" value="${c ? L.numPagos(c.total, c.cuota) : ''}"></div>
       <div><label>Monto de cada pago (₡)</label><input type="number" id="c-cuota" inputmode="decimal" min="1" step="any" value="${c ? c.cuota : ''}"></div></div>
       <p class="nota" id="c-calc"></p><p class="error"></p>
@@ -354,6 +358,7 @@
     dibujarArts();
 
     /* --- pagos --- */
+    const diasElegidos = () => L.normalizarDias(q('#c-dias').value.split(/[^0-9]+/).filter(Boolean));
     function recalcular(origen) {
       const total = num(q('#c-total').value);
       if (origen === 'n') ultimo = 'n'; else if (origen === 'cuota') ultimo = 'cuota';
@@ -363,16 +368,19 @@
       }
       const cu = num(q('#c-cuota').value), frec = q('#c-frec').value, primer = q('#c-primer').value;
       const n = L.numPagos(total, cu);
-      if (n > 0 && L.esFecha(primer)) {
-        const cal = L.calendario({ total, cuota: cu, frecuencia: frec, primerPago: primer });
-        q('#c-calc').textContent = `${n} ${n === 1 ? 'pago' : 'pagos'} de ${D(cu)}${n > 1 ? ' (el último ' + D(cal[n - 1].monto) + ')' : ''} · terminan el ${L.fechaCorta(cal[n - 1].fecha)}`;
-      } else q('#c-calc').textContent = '';
+      q('#c-dias-caja').classList.toggle('oculto', frec !== 'dias');
+      q('#c-primer-et').textContent = frec === 'dias' ? 'Contar desde (el primer pago es el primer día elegido desde esta fecha)' : 'Fecha del primer pago';
+      const cal = n > 0 && L.esFecha(primer) ? L.calendario({ total, cuota: cu, frecuencia: frec, primerPago: primer, diasMes: diasElegidos() }) : [];
+      if (cal.length) q('#c-calc').textContent = `${n} ${n === 1 ? 'pago' : 'pagos'} de ${D(cu)}${n > 1 ? ' (el último ' + D(cal[n - 1].monto) + ')' : ''} · del ${L.fechaCorta(cal[0].fecha)} al ${L.fechaCorta(cal[cal.length - 1].fecha)}`;
+      else q('#c-calc').textContent = '';
     }
     q('#c-total').addEventListener('input', () => { totalTocado = true; recalcular(); });
     q('#c-n').addEventListener('input', () => recalcular('n'));
     q('#c-cuota').addEventListener('input', () => recalcular('cuota'));
     q('#c-primer').addEventListener('input', () => { primerTocado = true; recalcular(); });
-    q('#c-frec').addEventListener('change', () => { if (!primerTocado) q('#c-primer').value = L.fechaPago(hoy(), q('#c-frec').value, 1); recalcular(); });
+    q('#c-frec').addEventListener('change', () => { if (!primerTocado) q('#c-primer').value = q('#c-frec').value === 'dias' ? hoy() : L.fechaPago(hoy(), q('#c-frec').value, 1); recalcular(); });
+    q('#c-dias').addEventListener('input', () => recalcular());
+    q('#c-dias-caja').addEventListener('click', (e) => { const b = e.target.closest('[data-dias]'); if (b) { q('#c-dias').value = b.dataset.dias; recalcular(); } });
     recalcular(); actualizarSuma();
 
     $('form', f).addEventListener('submit', async (e) => {
@@ -384,8 +392,10 @@
       if (!(cu > 0)) return errorEn(f, 'Escribí la cantidad de pagos o el monto de cada pago.');
       if (!L.esFecha(primer)) return errorEn(f, 'Elegí la fecha del primer pago.');
       if (L.numPagos(total, cu) > L.MAX_PAGOS) return errorEn(f, 'Son demasiados pagos (máximo ' + L.MAX_PAGOS + ').');
+      const frecuencia = q('#c-frec').value, diasMes = frecuencia === 'dias' ? diasElegidos() : [];
+      if (frecuencia === 'dias' && !diasMes.length) return errorEn(f, 'Escribí los días del mes en que se paga, por ejemplo 15, 30.');
       const articulos = con.map((a) => ({ id: a.id, nombre: a.nombre.trim(), cantidad: a.cantidad, precio: a.precio, tieneImg: !!hayFoto(a) }));
-      const d = { articulos, detalle: q('#c-det').value.trim(), total, cuota: cu, frecuencia: q('#c-frec').value, primerPago: primer };
+      const d = { articulos, detalle: q('#c-det').value.trim(), total, cuota: cu, frecuencia, diasMes, primerPago: primer };
       let x = c;
       if (c) Object.assign(c, d);
       else { x = Object.assign({ id: nuevoId(), clienteId, estado: 'activa', creada: Date.now(), abonos: [] }, d); S.cuentas.push(x); }

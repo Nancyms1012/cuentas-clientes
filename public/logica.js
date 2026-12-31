@@ -5,7 +5,7 @@
   if (typeof module === 'object' && module.exports) module.exports = fabrica();
   else raiz.Logica = fabrica();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const FRECUENCIAS = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual' };
+  const FRECUENCIAS = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual', dias: 'Días fijos del mes' };
   const MAX_PAGOS = 400;
   const r2 = (n) => Math.round((+n || 0) * 100) / 100;
 
@@ -20,7 +20,36 @@
   function diasEntre(a, b) { const x = partes(a), y = partes(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 86400000); }
   /* Fecha del pago número i (0 = el primero). Semanal: cada 7 días. Quincenal: cada 15 días.
      Mensual: el mismo día de cada mes (si el mes no tiene ese día, el último día del mes). */
-  function fechaPago(primero, frecuencia, i) {
+  /* Días fijos del mes (ej. 15 y 30): hasta 4 días entre 1 y 31. Un día que el mes no tiene (30 en febrero, 31 en abril)
+     cae el último día de ese mes. El primer pago es el primer día configurado que cae en la fecha de inicio o después. */
+  function normalizarDias(d) {
+    const v = (Array.isArray(d) ? d : []).map((x) => parseInt(x, 10)).filter((x) => x >= 1 && x <= 31);
+    return Array.from(new Set(v)).sort((a, b) => a - b).slice(0, 4);
+  }
+  function fechasDias(desde, dias, n) {
+    const out = [];
+    if (!dias.length) return out;
+    const p = partes(desde);
+    let y = p.y, m = p.m;
+    for (let guard = 0; out.length < n && guard < 3000; guard++) {
+      const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      for (const d of Array.from(new Set(dias.map((x) => Math.min(x, ultimo)))).sort((a, b) => a - b)) {
+        const f = iso(y, m, d);
+        if (f >= desde) out.push(f);
+      }
+      if (++m > 12) { m = 1; y++; }
+    }
+    return out.slice(0, n);
+  }
+  function descFrecuencia(c) {
+    if (c.frecuencia !== 'dias') return FRECUENCIAS[c.frecuencia] || '';
+    const d = normalizarDias(c.diasMes);
+    if (!d.length) return FRECUENCIAS.dias;
+    if (d.length === 1) return `El ${d[0]} de cada mes`;
+    return `Los ${d.slice(0, -1).join(', ')} y ${d[d.length - 1]} de cada mes`;
+  }
+  function fechaPago(primero, frecuencia, i, dias) {
+    if (frecuencia === 'dias') return fechasDias(primero, normalizarDias(dias), i + 1)[i];
     if (frecuencia === 'semanal') return sumarDias(primero, 7 * i);
     if (frecuencia === 'quincenal') return sumarDias(primero, 15 * i);
     const p = partes(primero);
@@ -38,10 +67,13 @@
   function calendario(c) {
     const total = r2(c.total), cuota = r2(c.cuota), n = numPagos(total, cuota);
     const out = [];
+    const fechasFijas = c.frecuencia === 'dias' ? fechasDias(c.primerPago, normalizarDias(c.diasMes), n) : null;
     for (let i = 0; i < n; i++) {
       const acum = Math.min(r2(cuota * (i + 1)), total);
       const antes = Math.min(r2(cuota * i), total);
-      out.push({ n: i + 1, fecha: fechaPago(c.primerPago, c.frecuencia, i), monto: r2(acum - antes), acum });
+      const fecha = fechasFijas ? fechasFijas[i] : fechaPago(c.primerPago, c.frecuencia, i);
+      if (!fecha) break;
+      out.push({ n: i + 1, fecha, monto: r2(acum - antes), acum });
     }
     return out;
   }
@@ -148,7 +180,7 @@
   function textoEstado(negocio, cliente, cuenta, hoy) {
     const r = resumen(cuenta, hoy);
     const L = [`*ESTADO DE CUENTA*`, negocio ? `_${negocio}_` : '', ''];
-    L.push(`Cliente: ${cliente.nombre}`, ...lineasArticulos(cuenta), `Pago ${(FRECUENCIAS[cuenta.frecuencia] || '').toLowerCase()} de ${dinero(cuenta.cuota)}`, '');
+    L.push(`Cliente: ${cliente.nombre}`, ...lineasArticulos(cuenta), `Pagos: ${descFrecuencia(cuenta)} · ${dinero(cuenta.cuota)}`, '');
     const ab = (cuenta.abonos || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.nro || 0) - (b.nro || 0));
     if (ab.length) { L.push('*Abonos:*'); ab.forEach((a) => L.push(`• ${fechaCorta(a.fecha)}  ${dinero(a.monto)}`)); L.push(''); }
     else L.push('Todavía no hay abonos.', '');
@@ -158,5 +190,5 @@
     return L.join('\n');
   }
 
-  return { tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
+  return { normalizarDias, fechasDias, descFrecuencia, tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
 });

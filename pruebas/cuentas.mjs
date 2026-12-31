@@ -98,6 +98,22 @@ ok(!store.has(`u:${uid1}:img:cuenta-0000001`), 'la foto de una cuenta eliminada 
 const con = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [cuenta1] };
 [s, j] = await call('PUT', '/api/datos', con, S(ses1)); ok(s === 200, 'cuenta repuesta');
 
+// ---- días fijos del mes (15 y 30)
+{
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const fija = { ...cuenta1, id: 'cuenta-0000008', frecuencia: 'dias', diasMes: ['30', 15, 15, 40], primerPago: '2027-01-10', abonos: [] };
+  const base2 = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [...j.cuentas, fija] };
+  [s] = await call('PUT', '/api/datos', base2, S(ses1)); ok(s === 200, 'guardar cuenta con días fijos');
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  ok(JSON.stringify(j.cuentas.find((c) => c.id === 'cuenta-0000008').diasMes) === '[15,30]', 'días fijos normalizados (15 y 30)');
+  const sinDias = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.map((c) => (c.id === 'cuenta-0000008' ? { ...c, diasMes: [] } : c)) };
+  [s] = await call('PUT', '/api/datos', sinDias, S(ses1)); ok(s === 400, 'días fijos sin días se rechaza');
+  const otra = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.map((c) => (c.id === 'cuenta-0000008' ? { ...c, frecuencia: 'semanal', diasMes: [15] } : c)) };
+  [s] = await call('PUT', '/api/datos', otra, S(ses1)); ok(s === 200, 'cambiar a semanal descarta los días');
+  [, j] = await call('GET', '/api/datos', null, S(ses1)); ok(j.cuentas.find((c) => c.id === 'cuenta-0000008').diasMes.length === 0, 'semanal no guarda días');
+  [s] = await call('PUT', '/api/datos', { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.filter((c) => c.id !== 'cuenta-0000008') }, S(ses1)); ok(s === 200, 'limpiar cuenta de días fijos');
+}
+
 // ---- varios artículos en una cuenta
 {
   [, j] = await call('GET', '/api/datos', null, S(ses1));

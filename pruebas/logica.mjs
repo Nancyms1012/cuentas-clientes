@@ -94,5 +94,22 @@ const tm = L.textoComprobante('T', doc.clientes[0], cm, cm.abonos[0], '2027-01-0
 t('comprobante lista los artículos', tm.includes('Artículos:') && tm.includes('• Perfume Dior') && tm.includes('• 2 × Perfume Chanel'));
 t('estado de cuenta lista los artículos', L.textoEstado('T', doc.clientes[0], cm, '2027-01-02').includes('• 2 × Perfume Chanel'));
 t('un solo artículo sigue en una línea', L.textoComprobante('T', doc.clientes[0], L.normalizarCuenta({ ...doc.cuentas[0] }), cu.abonos[0], '2027-01-02').includes('Artículo: Olla'));
+// días fijos del mes
+eq('15 y 30 desde el 10', L.fechasDias('2027-01-10', [15, 30], 6), ['2027-01-15', '2027-01-30', '2027-02-15', '2027-02-28', '2027-03-15', '2027-03-30']);
+eq('el día de inicio cuenta', L.fechasDias('2027-01-15', [15, 30], 2), ['2027-01-15', '2027-01-30']);
+eq('desde el 31 salta al 15 del mes siguiente', L.fechasDias('2027-01-31', [15, 30], 2), ['2027-02-15', '2027-02-28']);
+eq('30 y 31 en febrero es un solo pago', L.fechasDias('2027-02-01', [30, 31], 3), ['2027-02-28', '2027-03-30', '2027-03-31']);
+eq('bisiesto', L.fechasDias('2028-02-01', [30], 1), ['2028-02-29']);
+eq('cambio de año', L.fechasDias('2027-12-20', [15, 30], 3), ['2027-12-30', '2028-01-15', '2028-01-30']);
+eq('normaliza días', L.normalizarDias(['30', 15, 15, 0, 32, 'x', 1, 2, 3]), [1, 2, 3, 15]);
+eq('sin días no hay pagos', L.calendario({ total: 100, cuota: 50, frecuencia: 'dias', diasMes: [], primerPago: '2027-01-01' }), []);
+eq('descripción', [L.descFrecuencia({ frecuencia: 'dias', diasMes: [15, 30] }), L.descFrecuencia({ frecuencia: 'dias', diasMes: [5] }), L.descFrecuencia({ frecuencia: 'semanal' })], ['Los 15 y 30 de cada mes', 'El 5 de cada mes', 'Semanal']);
+const q1 = { total: 60000, cuota: 20000, frecuencia: 'dias', diasMes: [15, 30], primerPago: '2027-01-10', abonos: [] };
+const cq = L.calendario(q1);
+eq('calendario 15 y 30', cq.map((x) => x.fecha), ['2027-01-15', '2027-01-30', '2027-02-15']);
+let rq = L.resumen(q1, '2027-01-31');
+eq('atraso con días fijos', [rq.vencido, rq.proxima.fecha, rq.diasAtraso, rq.estado], [40000, '2027-01-15', 16, 'atrasada']);
+rq = L.resumen({ ...q1, abonos: [{ monto: 40000 }] }, '2027-01-31'); eq('al día con días fijos', [rq.corresponde, rq.estado], [0, 'al-dia']);
+t('estado de cuenta describe los días', L.textoEstado('X', { nombre: 'A' }, { ...q1, articulo: 'x' }, '2027-01-31').includes('Los 15 y 30 de cada mes'));
 console.log(`logica: ${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

@@ -139,6 +139,28 @@ click($('#btn-atras')); click($('[data-acc=alternar-cuenta]') || $('[data-acc=ve
 await esperar(() => $('#guardado').textContent.includes('Guardado'));
 w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.articulo !== 'Perfume Dior'); w.__app.ir('hoy');
 await new Promise((r) => setTimeout(r, 50));
+// ---- cuenta con días fijos (15 y 30)
+click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
+click($('[data-acc=nueva-cuenta]')); let fd = $('.fondo-modal');
+ok($('#c-dias-caja', fd).classList.contains('oculto'), 'los días fijos están ocultos con pago semanal');
+poner('.a-nom', 'Perfume Versace', fd); poner('#c-total', '60000', fd); poner('#c-frec', 'dias', fd);
+ok(!$('#c-dias-caja', fd).classList.contains('oculto') && $('#c-dias', fd).value === '15, 30', 'elegir días fijos muestra 15, 30 por defecto');
+ok($('#c-primer-et', fd).textContent.includes('Contar desde'), 'la fecha pasa a "Contar desde"');
+poner('#c-primer', '2030-01-10', fd); poner('#c-n', '3', fd);
+ok($('#c-calc', fd).textContent.includes('15/01/2030') && $('#c-calc', fd).textContent.includes('15/02/2030'), 'resumen con las fechas 15 y 30: ' + $('#c-calc', fd).textContent);
+click($('[data-dias="1, 15"]', fd)); ok($('#c-dias', fd).value === '1, 15' && $('#c-calc', fd).textContent.includes('15/01/2030'), 'botones rápidos de días');
+poner('#c-dias', '15, 30', fd);
+poner('#c-dias', 'xx', fd); enviar($('form', fd)); ok($('.error', fd).textContent.includes('días del mes'), 'exige días válidos');
+poner('#c-dias', '15 y 30', fd); enviar($('form', fd));
+ok(await esperar(() => $('#titulo').textContent === 'Perfume Versace'), 'cuenta con días fijos creada');
+ok($('#contenido').textContent.includes('Los 15 y 30 de cada mes') && $$('table.lista tr').length >= 3, 'la cuenta muestra los días de pago');
+const cd = w.__app.S.cuentas.find((c) => c.articulo === 'Perfume Versace');
+ok(cd.frecuencia === 'dias' && JSON.stringify(cd.diasMes) === '[15,30]' && L_ok(cd), 'días guardados en la cuenta');
+function L_ok(c) { return w.Logica.calendario(c).map((x) => x.fecha).join() === '2030-01-15,2030-01-30,2030-02-15'; }
+click($('[data-acc=editar-cuenta]')); fd = $('.fondo-modal'); ok($('#c-dias', fd).value === '15, 30' && $('#c-frec', fd).value === 'dias', 'editar conserva los días');
+click($('.fondo-modal [data-cerrar]'));
+click($('[data-acc=borrar-cuenta]'));
+await esperar(() => $('#guardado').textContent.includes('Guardado'));
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');
