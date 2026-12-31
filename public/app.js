@@ -255,7 +255,7 @@
       <div class="foto-prev"><div class="mini" id="c-prev">${c && c.tieneImg ? miniatura(c) : '📦'}</div>
         <div class="fila"><button type="button" class="btn chico sec" id="c-subir">📷 Foto</button><button type="button" class="btn chico sec" id="c-buscar">🔎 Buscar imagen</button><button type="button" class="btn chico rojo oculto" id="c-quitar">Quitar</button></div>
         <input type="file" id="c-file" accept="image/*" class="oculto"></div>
-      <div id="c-sug" class="oculto"><div class="sugerencias" id="c-tira"></div><p class="nota">Tocá una foto para usarla. Fotos de Pexels.</p></div>
+      <div id="c-sug" class="oculto"><div class="sugerencias" id="c-tira"></div><p class="nota">Tocá una foto para usarla. Fotos de <span id="c-fuente">internet</span>.</p></div>
       <label>Detalle (opcional)</label><textarea id="c-det" maxlength="500" placeholder="Color, talla, modelo…">${esc(c ? c.detalle : '')}</textarea>
       <div class="dos"><div><label>Monto total (₡)</label><input type="number" id="c-total" inputmode="decimal" min="1" step="any" required value="${c ? c.total : ''}"></div>
       <div><label>Forma de pago</label><select id="c-frec">${Object.keys(FREC).map((k) => `<option value="${k}"${k === frec0 ? ' selected' : ''}>${FREC[k]}</option>`).join('')}</select></div></div>
@@ -310,7 +310,7 @@
         const r = await api('GET', 'imagenes?q=' + encodeURIComponent(texto));
         if (!r.fotos.length) { q('#c-sug').classList.add('oculto'); if (!auto) aviso('No encontré fotos para “' + texto + '”. Probá con otra palabra o subí una foto.'); return; }
         q('#c-tira').innerHTML = r.fotos.map((p, i) => `<button type="button" data-i="${i}"><img src="${esc(p.thumb)}" alt="Sugerencia ${i + 1}"></button>`).join('');
-        q('#c-sug').classList.remove('oculto');
+        q('#c-fuente').textContent = r.fuente || 'internet'; q('#c-sug').classList.remove('oculto');
         q('#c-tira').onclick = async (e) => {
           const b = e.target.closest('button[data-i]'); if (!b) return;
           b.style.borderColor = 'var(--acento)';

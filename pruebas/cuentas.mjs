@@ -100,7 +100,7 @@ const con = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [cuen
 
 // ---- Pexels
 [s, j] = await call('GET', '/api/imagenes?q=olla', null, S(ses1)); ok(s === 200 && j.activo === false, 'sin llave de Pexels: desactivado');
-[s] = await call('POST', '/api/imagen-remota', { url: 'https://evil.com/x.jpg' }, S(ses1)); ok(s === 400, 'imagen-remota solo Pexels');
+[s] = await call('POST', '/api/imagen-remota', { url: 'https://evil.com/x.jpg' }, S(ses1)); ok(s === 400, 'imagen-remota solo Pixabay/Pexels');
 [s] = await call('POST', '/api/imagen-remota', { url: 'http://images.pexels.com/x.jpg' }, S(ses1)); ok(s === 400, 'imagen-remota exige https');
 env.PEXELS_API_KEY = 'llave-falsa';
 const fetchReal = globalThis.fetch; let ultimo;
@@ -117,7 +117,20 @@ let r; [s, , r] = await call('POST', '/api/imagen-remota', { url: 'https://image
 [s] = await call('GET', '/api/imagenes?q=a', null, S(ses1)); ok(s === 200, 'texto corto no busca');
 [s] = await call('GET', '/api/imagenes?q=olla', null); ok(s === 401, 'buscar exige sesión');
 [, j] = await call('GET', '/api/cuenta', null, S(ses1)); ok(j.imagenesActivas === true, 'cuenta informa que hay búsqueda de fotos');
-globalThis.fetch = fetchReal; delete env.PEXELS_API_KEY;
+delete env.PEXELS_API_KEY; env.PIXABAY_API_KEY = 'pix-falsa';
+globalThis.fetch = async (u, o) => {
+  ultimo = { u: String(u), o };
+  if (String(u).startsWith('https://pixabay.com/api/')) return new Response(JSON.stringify({ hits: [{ id: 9, user: 'Ana', previewURL: 'https://cdn.pixabay.com/p.jpg', webformatURL: 'https://pixabay.com/get/abc_640.jpg' }, { id: 10 }] }));
+  if (String(u).startsWith('https://pixabay.com/get/')) return new Response(new Uint8Array([255, 216, 255, 1]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+  return new Response('{}');
+};
+[s, j] = await call('GET', '/api/imagenes?q=' + encodeURIComponent('olla'), null, S(ses1));
+ok(s === 200 && j.fuente === 'Pixabay' && j.fotos.length === 1 && j.fotos[0].url.includes('_640') && ultimo.u.includes('lang=es') && ultimo.u.includes('key=pix-falsa'), 'Pixabay: busca en español y filtra resultados incompletos');
+[s] = await call('POST', '/api/imagen-remota', { url: 'https://pixabay.com/get/abc_640.jpg' }, S(ses1)); ok(s === 200, 'Pixabay: baja la foto elegida');
+[s] = await call('POST', '/api/imagen-remota', { url: 'https://cdn.pixabay.com.evil.com/x.jpg' }, S(ses1)); ok(s === 400, 'no acepta dominios parecidos');
+[, j] = await call('GET', '/api/cuenta', null, S(ses1)); ok(j.imagenesActivas === true, 'Pixabay activa la búsqueda');
+delete env.PIXABAY_API_KEY;
+globalThis.fetch = fetchReal;
 
 // ---- cambiar contraseña y correo
 [s] = await call('POST', '/api/cuenta/clave', { actual: 'no-es', nueva: 'nueva-clave-1' }, S(ses1)); ok(s === 400, 'cambiar clave: actual mala');

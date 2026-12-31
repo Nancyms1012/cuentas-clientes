@@ -24,7 +24,7 @@
       <div class="fila" style="margin-top:.3rem"><button class="btn chico sec" data-estado="${esc(u.uid)}" data-a="${u.estado === 'activo' ? 'suspendido' : 'activo'}">${u.estado === 'activo' ? 'Suspender' : 'Activar'}</button>
       <button class="btn chico sec" data-reset="${esc(u.uid)}">Enlace de contraseña</button><button class="btn chico sec" data-correo="${esc(u.uid)}" data-actual="${esc(u.email)}">Cambiar correo</button>
       <button class="btn chico rojo" data-borrar="${esc(u.uid)}" data-nombre="${esc(u.nombre)}">Borrar</button></div></div>`).join('') : '<p class="nota">Todavía no hay cuentas.</p>';
-    $('#a-servicios').textContent = `Correos (RESEND_API_KEY): ${e.correo ? 'activado ✓' : 'no activado'} · Búsqueda de fotos (PEXELS_API_KEY): ${e.imagenes ? 'activada ✓' : 'no activada'}`;
+    $('#a-servicios').textContent = `Correos (RESEND_API_KEY): ${e.correo ? 'activado ✓' : 'no activado'} · Búsqueda de fotos (PIXABAY_API_KEY o PEXELS_API_KEY): ${e.imagenes ? 'activada ✓' : 'no activada'}`;
   }
   async function entrarAdmin() {
     try { await cargar(); try { sessionStorage.setItem('cuentas_admin', clave); } catch (e) { /* sin almacenamiento */ } }

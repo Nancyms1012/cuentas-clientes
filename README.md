@@ -6,7 +6,7 @@ Cada vendedora entra con su correo y contraseña, y solo con un **código de inv
 - **Carpetas por cliente**, y dentro de cada una las cuentas (artículo con foto, frecuencia semanal/quincenal/mensual, monto total, monto de cada pago, abonos con su fecha, saldo y calendario de pagos).
 - **Pantalla Hoy**: lo atrasado, lo de hoy y el total que corresponde cobrar.
 - **Comprobante por WhatsApp** al registrar un abono (texto listo en WhatsApp, o imagen para compartir) y estado de cuenta.
-- **Foto del artículo**: la toma o sube la vendedora, o se sugiere una de Pexels al escribir el nombre (opcional, necesita `PEXELS_API_KEY`).
+- **Foto del artículo**: la toma o sube la vendedora, o se sugiere una de Pixabay o Pexels al escribir el nombre (opcional, necesita `PIXABAY_API_KEY` o `PEXELS_API_KEY`).
 - **Correo diario** con el total que corresponde cobrar (opcional, necesita `RESEND_API_KEY`).
 - Respaldo en JSON (clientes, cuentas, abonos y fotos), modo claro/oscuro/automático.
 

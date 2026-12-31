@@ -1,6 +1,6 @@
 // API de Cuentas de Clientes (Cloudflare Worker + Workers KV), VARIAS CUENTAS de vendedoras.
 // Binding KV: CUENTAS_KV · Secreto: CLAVE_EDICION (clave de la administradora)
-// Opcionales: RESEND_API_KEY (correos), CORREO_REMITENTE, PEXELS_API_KEY (buscar fotos de artículos).
+// Opcionales: RESEND_API_KEY (correos), CORREO_REMITENTE, PIXABAY_API_KEY o PEXELS_API_KEY (buscar fotos de artículos).
 //
 // Datos de cada vendedora bajo el prefijo  u:<uid>:  →  datos (clientes, cuentas y abonos), img:<id de cuenta>, rec:d:<fecha>
 // Índices globales: user:<uid>, email:<correo>, ses:<token>, inv:<código>, reset:<token>, intentos:<x>, origen
@@ -236,15 +236,20 @@ export async function recordatorios(env, ahoraMs) {
   return res;
 }
 
-/* ---------- búsqueda de fotos de artículos (Pexels) ---------- */
+/* ---------- búsqueda de fotos de artículos (Pixabay o Pexels, la que tenga llave) ---------- */
+const hayFotos = (env) => !!(env.PIXABAY_API_KEY || env.PEXELS_API_KEY);
+const HOSTS_FOTOS = new Set(['images.pexels.com', 'pixabay.com', 'cdn.pixabay.com']);
 async function buscarImagenes(env, q) {
-  const r = await fetch('https://api.pexels.com/v1/search?per_page=9&orientation=square&locale=es-ES&query=' + encodeURIComponent(q), {
-    headers: { authorization: env.PEXELS_API_KEY },
-  });
+  if (env.PIXABAY_API_KEY) {
+    const r = await fetch('https://pixabay.com/api/?image_type=photo&safesearch=true&lang=es&per_page=9&key=' + encodeURIComponent(env.PIXABAY_API_KEY) + '&q=' + encodeURIComponent(q));
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { fuente: 'Pixabay', fotos: (j.hits || []).map((p) => ({ id: p.id, thumb: p.previewURL, url: p.webformatURL, autor: limpiarTexto(p.user, 60) })).filter((p) => p.thumb && p.url) };
+  }
+  const r = await fetch('https://api.pexels.com/v1/search?per_page=9&orientation=square&locale=es-ES&query=' + encodeURIComponent(q), { headers: { authorization: env.PEXELS_API_KEY } });
   if (!r.ok) return null;
   const j = await r.json();
-  return (j.photos || []).map((p) => ({ id: p.id, thumb: p.src && (p.src.tiny || p.src.small), url: p.src && p.src.medium, autor: limpiarTexto(p.photographer, 60) }))
-    .filter((p) => p.thumb && p.url);
+  return { fuente: 'Pexels', fotos: (j.photos || []).map((p) => ({ id: p.id, thumb: p.src && (p.src.tiny || p.src.small), url: p.src && p.src.medium, autor: limpiarTexto(p.photographer, 60) })).filter((p) => p.thumb && p.url) };
 }
 
 export async function onRequest({ request, env, params }) {
@@ -338,7 +343,7 @@ export async function onRequest({ request, env, params }) {
     const kv = almacen(env, `u:${yo.uid}:`);
 
     if (recurso === 'cuenta') {
-      if (m === 'GET' && !a) return J(Object.assign(publicoUsuario(yo), { correoActivo: !!env.RESEND_API_KEY, imagenesActivas: !!env.PEXELS_API_KEY }));
+      if (m === 'GET' && !a) return J(Object.assign(publicoUsuario(yo), { correoActivo: !!env.RESEND_API_KEY, imagenesActivas: hayFotos(env) }));
       if (m === 'POST' && a === 'correo') {
         const body = await leerJSON(request);
         if (!body || typeof body.clave !== 'string' || !igual(await hashClave(body.clave, yo.salt), yo.hash)) return J({ error: 'La contraseña no es correcta.' }, 400);
@@ -374,7 +379,7 @@ export async function onRequest({ request, env, params }) {
       if (m === 'GET') {
         const d = await leerDatos(kv);
         if ((await KV.get('origen')) !== origen) await KV.put('origen', origen); // para los enlaces de los correos programados
-        const extra = { cuenta: publicoUsuario(yo), correoActivo: !!env.RESEND_API_KEY, imagenesActivas: !!env.PEXELS_API_KEY };
+        const extra = { cuenta: publicoUsuario(yo), correoActivo: !!env.RESEND_API_KEY, imagenesActivas: hayFotos(env) };
         if (!d) return J(Object.assign({ vacio: true, rev: 0 }, extra));
         return J(Object.assign({ rev: d.rev || 0, config: d.config, clientes: d.clientes || [], cuentas: d.cuentas || [] }, extra));
       }
@@ -414,21 +419,21 @@ export async function onRequest({ request, env, params }) {
     }
 
     if (recurso === 'imagenes' && m === 'GET') {
-      if (!env.PEXELS_API_KEY) return J({ activo: false, fotos: [] });
+      if (!hayFotos(env)) return J({ activo: false, fotos: [] });
       const q = limpiarTexto(new URL(request.url).searchParams.get('q'), 80).trim();
       if (q.length < 2) return J({ activo: true, fotos: [] });
       if (await bloqueado(env, 'px:' + yo.uid, 40)) return J({ error: 'Demasiadas búsquedas seguidas. Esperá unos minutos.' }, 429);
       await fallo(env, 'px:' + yo.uid); // máximo 40 búsquedas cada 15 minutos
-      const fotos = await buscarImagenes(env, q);
-      if (!fotos) return J({ error: 'No se pudo buscar fotos ahora.' }, 502);
-      return J({ activo: true, fotos });
+      const res = await buscarImagenes(env, q);
+      if (!res) return J({ error: 'No se pudo buscar fotos ahora.' }, 502);
+      return J({ activo: true, fuente: res.fuente, fotos: res.fotos });
     }
-    // Baja la foto elegida (solo desde Pexels) para que el navegador la achique y la guarde
+    // Baja la foto elegida (solo desde Pixabay o Pexels) para que el navegador la achique y la guarde
     if (recurso === 'imagen-remota' && m === 'POST') {
       const body = await leerJSON(request);
       let u;
       try { u = new URL(String(body && body.url)); } catch { return J({ error: 'Enlace inválido.' }, 400); }
-      if (u.protocol !== 'https:' || u.hostname !== 'images.pexels.com') return J({ error: 'Solo se aceptan fotos de Pexels.' }, 400);
+      if (u.protocol !== 'https:' || !HOSTS_FOTOS.has(u.hostname)) return J({ error: 'Solo se aceptan fotos de Pixabay o Pexels.' }, 400);
       const r = await fetch(u.href);
       const tipo = r.headers.get('content-type') || '';
       if (!r.ok || !/^image\/(jpeg|png|webp)/.test(tipo)) return J({ error: 'No se pudo bajar la foto.' }, 502);
@@ -482,7 +487,7 @@ async function rutaAdmin(request, env, partes, origen) {
       const raw = await KV.get('inv:' + c);
       if (raw) invitaciones.push(Object.assign({ codigo: c }, JSON.parse(raw)));
     }
-    return J({ usuarios: usuarios.sort((x, y) => x.creado - y.creado), invitaciones: invitaciones.sort((x, y) => x.creado - y.creado), correo: !!env.RESEND_API_KEY, imagenes: !!env.PEXELS_API_KEY });
+    return J({ usuarios: usuarios.sort((x, y) => x.creado - y.creado), invitaciones: invitaciones.sort((x, y) => x.creado - y.creado), correo: !!env.RESEND_API_KEY, imagenes: hayFotos(env) });
   }
   if (r1 === 'invitaciones') {
     if (m === 'POST' && !r2) {

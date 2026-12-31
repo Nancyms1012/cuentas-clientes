@@ -11,7 +11,7 @@ Construida y probada en el sandbox con KV simulado y jsdom. **KV creado (ID en w
 ## Pasos de Nancy para publicarla
 1. Cloudflare > Storage & Databases > KV > **Create** un namespace llamado `CUENTAS_KV`. Copiar su **ID** y pegarlo en `wrangler.toml` (línea `id = "PEGAR_AQUI_EL_ID_DEL_KV"`). No reutilizar `AGENDA_KV`.
 2. Workers & Pages > Create > importar el repo `cuentas-clientes` (es un Worker con assets, como Agenda de Citas; sin comando de build).
-3. Settings > Variables and Secrets: `CLAVE_EDICION` (tipo Secret, la clave de administradora). Opcionales: `RESEND_API_KEY` (la misma de Agenda de Citas sirve; remitente `noreply@raceclubhub.com`), `PEXELS_API_KEY` (gratis en pexels.com/api).
+3. Settings > Variables and Secrets: `CLAVE_EDICION` (tipo Secret, la clave de administradora). Opcionales: `RESEND_API_KEY` (la misma de Agenda de Citas sirve; remitente `noreply@raceclubhub.com`), `PIXABAY_API_KEY` (gratis en pixabay.com/api/docs) o `PEXELS_API_KEY` (hoy Pexels no entrega llaves nuevas).
 4. Opcional: dominio propio (por ejemplo `cuentas.raceclubhub.com`).
 5. Entrar a `/admin.html`, crear un código y registrar la primera cuenta.
 
@@ -28,7 +28,7 @@ Construida y probada en el sandbox con KV simulado y jsdom. **KV creado (ID en w
 
 ## Funciones y decisiones
 - **Comprobante**: tras registrar un abono se abre una ventana con el texto y un enlace `https://wa.me/<tel>?text=` (WhatsApp se abre con el mensaje listo; la vendedora toca enviar) y un botón para compartir una imagen (Web Share con archivo; si no hay, se descarga). El envío automático sin tocar nada solo sería con WhatsApp Business API de Meta (descartado por ahora).
-- **Fotos**: se achican a 480 px / JPEG en el navegador. Sugerencia automática al terminar de escribir el artículo (`GET /api/imagenes?q=` consulta Pexels con la llave del servidor, máx. 40 búsquedas/15 min por cuenta). La foto elegida se baja por `/api/imagen-remota` (solo `images.pexels.com`). Las sugerencias son fotos genéricas, no del producto exacto.
+- **Fotos**: se achican a 480 px / JPEG en el navegador. Sugerencia automática al terminar de escribir el artículo (`GET /api/imagenes?q=` consulta Pixabay (si hay `PIXABAY_API_KEY`) o Pexels con la llave del servidor, máx. 40 búsquedas/15 min por cuenta). La foto elegida se baja por `/api/imagen-remota` (solo `pixabay.com`, `cdn.pixabay.com` e `images.pexels.com`). Las sugerencias son fotos genéricas, no del producto exacto.
 - **Correo diario** (cron cada 10 min, `wrangler.toml`): a la hora configurada (07:30 CR por defecto) manda atrasado + de hoy + total que corresponde; solo si hay algo que cobrar; una vez por día (`rec:d:`). Botón de prueba en Ajustes.
 - Guardado: el cliente manda todo el documento (`PUT /api/datos` con `rev`); 409 si cambió en otro dispositivo (la página se recarga). Las fotos se suben después de guardar la cuenta.
 - Respaldo JSON con fotos; restaurar reemplaza todo.
@@ -39,6 +39,6 @@ Workers KV limita a 1 escritura/borrado por segundo por clave, y las listas van 
 
 ## Pendientes / ideas
 - Probar en celular real: instalar en pantalla de inicio, compartir imagen a WhatsApp, enlace `wa.me`, foto desde la cámara, aspecto.
-- Probar con las llaves reales: Resend (correo de prueba) y Pexels.
+- Probar con las llaves reales: Resend (correo de prueba) y Pixabay.
 - Ideas sin pedir: recordatorio de cobro por WhatsApp al cliente (texto "tu pago de ₡X vence…"), segunda moneda ($), intereses/recargos por atraso, ver el total cobrado por mes, colores propios, notificaciones push (PWA + VAPID), pantalla de ayuda para vendedoras.
 - La guía para vendedoras está en `GUIA_USUARIOS.md` (texto; aún no hay página `/ayuda.html`).
