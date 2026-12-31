@@ -145,16 +145,13 @@
   function vistaHoy(cb) {
     const h0 = hoy();
     const porCobrar = S.cuentas.reduce((s, c) => { const r = L.resumen(c, h0); return r.activa ? s + r.saldo : s; }, 0);
-    const prox = L.proximos(S, h0, 45), prox30 = L.proximos(S, h0, 30);
-    const total30 = prox30.reduce((t, g) => t + g.total, 0), n30 = prox30.reduce((t, g) => t + g.items.length, 0);
+    const prox = L.proximos(S, h0, 7); // solo la semana que viene; si no hay nada, no se muestra la sección
     let h = `<div class="resumen"><div class="atras"><small>Atrasado</small><b>${D(cb.atrasado)}</b></div><div><small>De hoy</small><b>${D(cb.hoy)}</b></div><div><small>Total a cobrar</small><b>${D(cb.total)}</b></div></div>`;
     if (!S.clientes.length) return h + `<div class="tarjeta"><h2>Bienvenida 👋</h2><p>Empezá creando tu primer cliente en la pestaña <b>Clientes</b>. Dentro de cada cliente agregás sus cuentas.</p><button class="btn" data-acc="ir-clientes">Ir a Clientes</button></div>`;
     h += `<h2 class="sec-tit">Atrasados y de hoy</h2>`;
     if (!cb.lista.length) h += `<p class="vacio-msg">🎉 No tenés cobros atrasados ni para hoy.</p>`;
     else h += cb.lista.map((x) => filaCuenta(x.cuenta, x.cliente, x.r, `<div class="acc"><b>${D(x.r.corresponde)}</b><button class="btn chico" data-acc="abonar" data-id="${esc(x.cuenta.id)}">Abonar</button></div>`)).join('');
-    h += `<h2 class="sec-tit">Próximos cobros <span class="nota">(${n30 ? `30 días: ${D(total30)} en ${n30} ${n30 === 1 ? 'pago' : 'pagos'}` : 'sin pagos en 30 días'})</span></h2>`;
-    if (!prox.length) h += `<p class="vacio-msg">No hay pagos programados en los próximos 45 días.</p>`;
-    else h += prox.map((g) => `<div class="grupo-fecha"><span>${esc(L.etiquetaFecha(g.fecha, h0))}</span><b>${D(g.total)}</b></div>` + g.items.map((x) => `<div class="fila-item" data-acc="ver-cuenta" data-id="${esc(x.cuenta.id)}"><div class="mini">${miniatura(x.cuenta)}</div><div class="cuerpo"><div class="t">${esc(x.cliente.nombre)}</div><div class="s">${esc(x.cuenta.articulo)} · pago ${x.n}</div></div><b>${D(x.monto)}</b></div>`).join('')).join('');
+    if (prox.length) h += `<h2 class="sec-tit">Próximos cobros <span class="nota">(próximos 7 días)</span></h2>` + prox.map((g) => `<div class="grupo-fecha"><span>${esc(L.etiquetaFecha(g.fecha, h0))}</span><b>${D(g.total)}</b></div>` + g.items.map((x) => `<div class="fila-item" data-acc="ver-cuenta" data-id="${esc(x.cuenta.id)}"><div class="mini">${miniatura(x.cuenta)}</div><div class="cuerpo"><div class="t">${esc(x.cliente.nombre)}</div><div class="s">${esc(x.cuenta.articulo)} · pago ${x.n}</div></div><b>${D(x.monto)}</b></div>`).join('')).join('');
     return h + `<p class="nota" style="text-align:center;margin-top:1rem">Saldo total por cobrar: <b>${D(porCobrar)}</b></p>`;
   }
   function vistaClientes() {

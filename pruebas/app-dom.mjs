@@ -215,7 +215,13 @@ await new Promise((r) => setTimeout(r, 50));
   const gr = $$('.grupo-fecha'); ok(gr.length >= 1 && gr[0].textContent.includes('₡20 000') || gr[0].textContent.includes('20'), 'agrupados por fecha con el total de cada día');
   ok($$('.grupo-fecha').filter((g) => g.textContent.includes(w.Logica.fechaCorta(fut(2)))).length === 1, 'las dos cuentas de la misma fecha van bajo un solo encabezado');
   ok(tx.indexOf('Atrasados y de hoy') < tx.indexOf('Próximos cobros'), 'primero lo atrasado y de hoy, después lo que viene');
-  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== p1 && c !== p2); w.__app.render(); }
+  ok(tx.includes('próximos 7 días'), 'el título dice que son los próximos 7 días');
+  const lejos = mk('cuenta-prox-0003', 'Perfume Lejano', { frecuencia: 'semanal', primerPago: fut(12) });
+  w.__app.S.cuentas.push(lejos); w.__app.render();
+  ok(!$('#contenido').textContent.includes('Perfume Lejano') && $('#contenido').textContent.includes('Perfume Uno'), 'un pago a más de 7 días no se muestra, los de esta semana sí');
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== p1 && c !== p2); w.__app.render();
+  ok(!$('#contenido').textContent.includes('Próximos cobros') && !$$('.grupo-fecha').length && !$('#contenido').textContent.includes('Perfume Lejano'), 'sin pagos en 7 días no aparece la sección');
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== lejos); w.__app.render(); }
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');
