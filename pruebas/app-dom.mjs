@@ -68,8 +68,8 @@ ok($('#c-calc', fc).textContent.includes('4 pagos') && $('#c-calc', fc).textCont
 poner('#c-cuota', '30000', fc); ok($('#c-n', fc).value === '4' && $('#c-calc', fc).textContent.includes('el último'), 'monto de pago → cantidad de pagos, con último pago distinto');
 poner('#c-total', '90000', fc); ok($('#c-n', fc).value === '3', 'cambiar el total recalcula con el último dato escrito');
 poner('#c-frec', 'mensual', fc);
-const primerSugerido = $('#c-primer', fc).value;
-ok(/^\d{4}-\d{2}-\d{2}$/.test(primerSugerido) && primerSugerido > hoy(), 'primer pago sugerido hacia adelante');
+ok(!$('#c-caja-mensual', fc).classList.contains('oculto') && $('#c-caja-semanal', fc).classList.contains('oculto'), 'mensual muestra el día del mes');
+ok($('#c-primer', fc).value === hoy(), 'la fecha de inicio parte de hoy');
 poner('#c-primer', (() => { const d = new Date(); d.setDate(d.getDate() - 40); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(), fc);
 poner('#c-frec', 'semanal', fc);
 click($('.a-buscar', fc)); ok(await esperar(() => $('.toast')), 'sin Pexels: avisa que la búsqueda no está activada');
@@ -155,36 +155,55 @@ await new Promise((r) => setTimeout(r, 50));
   poner('.a-precio', '36000', $$('.art', fs2)[1]); ok($('#c-total', fs2).value === '70000', 'un total escrito a mano no se pisa');
   click($('#c-usar-suma', fs2)); ok($('#c-total', fs2).value === '76000' && $('#c-usar-suma', fs2).classList.contains('oculto'), 'botón "usar la suma"');
   click($('.fondo-modal [data-cerrar]')); }
-// ---- cuenta con días fijos (15 y 30)
-click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
-click($('[data-acc=nueva-cuenta]')); let fd = $('.fondo-modal');
-ok($('#c-dias-caja', fd).classList.contains('oculto'), 'los días fijos están ocultos con pago semanal');
-poner('.a-nom', 'Perfume Versace', fd); poner('#c-total', '60000', fd); poner('#c-frec', 'dias', fd);
-ok(!$('#c-dias-caja', fd).classList.contains('oculto') && $('#c-dias', fd).value === '15, 30', 'elegir días fijos muestra 15, 30 por defecto');
-ok($('#c-primer-et', fd).textContent.includes('Contar desde'), 'la fecha pasa a "Contar desde"');
-poner('#c-primer', '2030-01-10', fd); poner('#c-n', '3', fd);
-ok($('#c-calc', fd).textContent.includes('15/01/2030') && $('#c-calc', fd).textContent.includes('15/02/2030'), 'resumen con las fechas 15 y 30: ' + $('#c-calc', fd).textContent);
-click($('[data-dias="1, 15"]', fd)); ok($('#c-dias', fd).value === '1, 15' && $('#c-calc', fd).textContent.includes('15/01/2030'), 'botones rápidos de días');
-poner('#c-dias', '15, 30', fd);
-poner('#c-dias', 'xx', fd); enviar($('form', fd)); ok($('.error', fd).textContent.includes('días del mes'), 'exige días válidos');
-poner('#c-dias', '15 y 30', fd); enviar($('form', fd));
-ok(await esperar(() => $('#titulo').textContent === 'Perfume Versace'), 'cuenta con días fijos creada');
-ok($('#contenido').textContent.includes('Los 15 y 30 de cada mes') && $$('table.lista tr').length >= 3, 'la cuenta muestra los días de pago');
-const cd = w.__app.S.cuentas.find((c) => c.articulo === 'Perfume Versace');
-ok(cd.frecuencia === 'dias' && JSON.stringify(cd.diasMes) === '[15,30]' && L_ok(cd), 'días guardados en la cuenta');
-function L_ok(c) { return w.Logica.calendario(c).map((x) => x.fecha).join() === '2030-01-15,2030-01-30,2030-02-15'; }
-click($('[data-acc=editar-cuenta]')); fd = $('.fondo-modal'); ok($('#c-dias', fd).value === '15, 30' && $('#c-frec', fd).value === 'dias', 'editar conserva los días');
-click($('.fondo-modal [data-cerrar]'));
-click($('[data-acc=borrar-cuenta]'));
-await esperar(() => $('#guardado').textContent.includes('Guardado'));
-// ---- editar no cambia el monto de cada pago (85.000 en 9 pagos de 10.000, el último de 5.000)
-{ const c9 = { id: 'cuenta-edicion1', clienteId: w.__app.S.clientes[0].id, articulos: [{ id: 'art-edicion-01', nombre: 'Perfume 212', cantidad: 1, precio: 0, tieneImg: false }], articulo: 'Perfume 212', detalle: '', frecuencia: 'quincenal', diasMes: [], primerPago: '2030-01-10', total: 85000, cuota: 10000, estado: 'activa', creada: 1, abonos: [] };
-  w.__app.S.cuentas.push(c9); w.__app.ir('cuenta', c9.clienteId, c9.id);
-  click($('[data-acc=editar-cuenta]')); const fe = $('.fondo-modal');
-  ok($('#c-cuota', fe).value === '10000' && $('#c-n', fe).value === '9', 'al editar se conserva el monto de cada pago (10000 en 9 pagos)');
-  poner('#c-total', '90000', fe); ok($('#c-cuota', fe).value === '10000' && $('#c-n', fe).value === '9', 'cambiar el total mantiene el pago y recalcula la cantidad');
+// ---- formas de pago: quincenal 15 y 30, semanal con día, mensual con día, contado
+{ click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
+  click($('[data-acc=nueva-cuenta]')); let fd = $('.fondo-modal');
+  const opciones = $$('#c-frec option', fd).map((o) => o.value).join();
+  ok(opciones === 'semanal,quincenal,mensual,contado', 'las formas de pago son semanal, quincenal, mensual y contado');
+  ok(!$('#c-caja-semanal', fd).classList.contains('oculto') && $('#c-caja-dias', fd).classList.contains('oculto') && $('#c-caja-mensual', fd).classList.contains('oculto'), 'semanal muestra el día de la semana');
+  poner('.a-nom', 'Perfume Versace', fd); poner('#c-total', '60000', fd); poner('#c-primer', '2030-01-10', fd); poner('#c-n', '4', fd);
+  poner('#c-dsem', '1', fd); // lunes; 2030-01-10 es jueves
+  ok($('#c-calc', fd).textContent.includes('14/01/2030') && $('#c-calc', fd).textContent.includes('04/02/2030'), 'semanal los lunes: ' + $('#c-calc', fd).textContent);
+  poner('#c-frec', 'quincenal', fd);
+  ok(!$('#c-caja-dias', fd).classList.contains('oculto') && $('#c-caja-semanal', fd).classList.contains('oculto') && $('#c-dias', fd).value === '15, 30', 'quincenal muestra 15, 30 por defecto');
+  ok($('#c-calc', fd).textContent.includes('del 15/01/2030 al 28/02/2030'), 'quincenal 15 y 30: ' + $('#c-calc', fd).textContent);
+  click($('[data-dias="1, 16"]', fd)); ok($('#c-dias', fd).value === '1, 16' && $('#c-calc', fd).textContent.includes('16/01/2030'), 'botones rápidos de días');
+  poner('#c-dias', '15', fd); ok($('#c-calc', fd).textContent.includes('dos días'), 'quincenal exige dos días');
+  enviar($('form', fd)); ok($('.error', fd).textContent.includes('dos días'), 'no guarda quincenal con un solo día');
+  poner('#c-dias', '15 y 30', fd);
+  poner('#c-frec', 'mensual', fd); poner('#c-dia-m', '30', fd);
+  ok($('#c-calc', fd).textContent.includes('del 30/01/2030 al 30/04/2030'), 'mensual el 30: ' + $('#c-calc', fd).textContent);
+  click($('[data-dia-m="15"]', fd)); ok($('#c-dia-m', fd).value === '15' && $('#c-calc', fd).textContent.includes('15/01/2030'), 'botones rápidos del día del mes');
+  poner('#c-dia-m', '40', fd); enviar($('form', fd)); ok($('.error', fd).textContent.includes('día del mes'), 'no guarda un día inválido');
+  poner('#c-dia-m', '15', fd);
+  poner('#c-frec', 'contado', fd);
+  ok($('#c-caja-n', fd).classList.contains('oculto') && $('#c-primer-et', fd).textContent === 'Fecha del pago', 'contado oculta pagos y cuota; la fecha es la del pago');
+  ok($('#c-calc', fd).textContent === '1 pago de ₡60 000 el 10/01/2030' || $('#c-calc', fd).textContent.startsWith('1 pago de'), 'contado: un solo pago');
+  poner('#c-frec', 'quincenal', fd); poner('#c-dias', '15, 30', fd);
+  enviar($('form', fd));
+  ok(await esperar(() => $('#titulo').textContent === 'Perfume Versace'), 'cuenta quincenal creada');
+  ok($('#contenido').textContent.includes('Quincenal · los 15 y 30 de cada mes'), 'la cuenta muestra los días de pago');
+  const cd = w.__app.S.cuentas.find((c) => c.articulo === 'Perfume Versace');
+  ok(cd.frecuencia === 'quincenal' && JSON.stringify(cd.diasMes) === '[15,30]' && w.Logica.calendario(cd).map((x) => x.fecha).join() === '2030-01-15,2030-01-30,2030-02-15,2030-02-28', 'guardada con 15 y 30');
+  click($('[data-acc=editar-cuenta]')); fd = $('.fondo-modal'); ok($('#c-dias', fd).value === '15, 30' && $('#c-frec', fd).value === 'quincenal', 'editar conserva los días');
+  poner('#c-frec', 'contado', fd); poner('#c-primer', '2030-03-01', fd); enviar($('form', fd));
+  ok(await esperar(() => w.__app.S.cuentas.find((c) => c.articulo === 'Perfume Versace').frecuencia === 'contado'), 'cambiar a contado');
+  const cc = w.__app.S.cuentas.find((c) => c.articulo === 'Perfume Versace');
+  ok(cc.cuota === 60000 && w.Logica.calendario(cc).length === 1 && $('#contenido').textContent.includes('Contado (un solo pago)') && !$('#contenido').textContent.includes('por pago'), 'contado: un pago por el total');
+  click($('[data-acc=borrar-cuenta]'));
+  await esperar(() => $('#guardado').textContent.includes('Guardado')); }
+// editar una cuenta vieja (semanal sin día, mensual sin día) no mueve sus fechas
+{ const base = { clienteId: w.__app.S.clientes[0].id, articulos: [{ id: 'art-vieja-0001', nombre: 'Vieja', cantidad: 1, precio: 0, tieneImg: false }], articulo: 'Vieja', detalle: '', diasMes: [], total: 30000, cuota: 10000, estado: 'activa', creada: 1, abonos: [] };
+  const v1 = { ...base, id: 'cuenta-vieja-001', frecuencia: 'semanal', primerPago: '2030-01-10' }; // jueves
+  const v2 = { ...base, id: 'cuenta-vieja-002', articulos: [{ id: 'art-vieja-0002', nombre: 'Vieja2', cantidad: 1, precio: 0, tieneImg: false }], frecuencia: 'mensual', primerPago: '2030-01-20' };
+  w.__app.S.cuentas.push(v1, v2);
+  w.__app.ir('cuenta', v1.clienteId, v1.id); click($('[data-acc=editar-cuenta]')); let fv = $('.fondo-modal');
+  ok($('#c-dsem', fv).value === '4' && $('#c-calc', fv).textContent.includes('10/01/2030') && $('#c-calc', fv).textContent.includes('24/01/2030'), 'cuenta semanal vieja: se propone el mismo día (jueves)');
   click($('.fondo-modal [data-cerrar]'));
-  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.id !== c9.id); w.__app.ir('clientes'); }
+  w.__app.ir('cuenta', v2.clienteId, v2.id); click($('[data-acc=editar-cuenta]')); fv = $('.fondo-modal');
+  ok($('#c-dia-m', fv).value === '20' && $('#c-calc', fv).textContent.includes('20/01/2030') && $('#c-calc', fv).textContent.includes('20/03/2030'), 'cuenta mensual vieja: se propone el mismo día (20)');
+  click($('.fondo-modal [data-cerrar]'));
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.id !== v1.id && c.id !== v2.id); w.__app.ir('clientes'); }
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');

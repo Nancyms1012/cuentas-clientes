@@ -5,7 +5,8 @@
   if (typeof module === 'object' && module.exports) module.exports = fabrica();
   else raiz.Logica = fabrica();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const FRECUENCIAS = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual', dias: 'Días fijos del mes' };
+  const FRECUENCIAS = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual', contado: 'Contado (un solo pago)', dias: 'Días fijos del mes' };
+  const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const MAX_PAGOS = 400;
   const r2 = (n) => Math.round((+n || 0) * 100) / 100;
 
@@ -41,15 +42,34 @@
     }
     return out.slice(0, n);
   }
+  function diaDeSemana(f) { const p = partes(f); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); }
+  const diaSemanaValido = (d) => Number.isInteger(d) && d >= 0 && d <= 6;
   function descFrecuencia(c) {
-    if (c.frecuencia !== 'dias') return FRECUENCIAS[c.frecuencia] || '';
     const d = normalizarDias(c.diasMes);
+    const lista = (x) => (x.length === 1 ? `${x[0]}` : `${x.slice(0, -1).join(', ')} y ${x[x.length - 1]}`);
+    if (c.frecuencia === 'contado') return 'Contado (un solo pago)';
+    if (c.frecuencia === 'semanal') return diaSemanaValido(c.diaSemana) ? `Semanal · los ${DIAS_SEMANA[c.diaSemana]}` : 'Semanal';
+    if (c.frecuencia === 'quincenal') return d.length ? `Quincenal · los ${lista(d)} de cada mes` : 'Quincenal';
+    if (c.frecuencia === 'mensual') return d.length ? `Mensual · el ${d[0]} de cada mes` : 'Mensual';
     if (!d.length) return FRECUENCIAS.dias;
-    if (d.length === 1) return `El ${d[0]} de cada mes`;
-    return `Los ${d.slice(0, -1).join(', ')} y ${d[d.length - 1]} de cada mes`;
+    return d.length === 1 ? `El ${d[0]} de cada mes` : `Los ${lista(d)} de cada mes`;
+  }
+  /* Fechas de pago de una cuenta (las primeras n). `primerPago` es la fecha desde la cual se cuenta (en Contado, la fecha del pago).
+     Semanal con día de la semana: el primer pago es el primer ese día desde esa fecha. Quincenal y Mensual con días del mes (15 y 30 / el 15):
+     igual que los días fijos. Sin esos datos (cuentas viejas) se mantiene el cálculo anterior: cada 7 días, cada 15 días, mismo día cada mes. */
+  function fechasDeCuenta(c, n) {
+    const f = c.frecuencia, dias = normalizarDias(c.diasMes);
+    if (f === 'contado') return [c.primerPago].slice(0, n);
+    if (f === 'dias' || ((f === 'quincenal' || f === 'mensual') && dias.length)) return fechasDias(c.primerPago, f === 'mensual' ? dias.slice(0, 1) : dias, n);
+    if (f === 'semanal' && diaSemanaValido(c.diaSemana)) {
+      const inicio = sumarDias(c.primerPago, (c.diaSemana - diaDeSemana(c.primerPago) + 7) % 7);
+      return Array.from({ length: n }, (_, i) => sumarDias(inicio, 7 * i));
+    }
+    return Array.from({ length: n }, (_, i) => fechaPago(c.primerPago, f, i));
   }
   function fechaPago(primero, frecuencia, i, dias) {
     if (frecuencia === 'dias') return fechasDias(primero, normalizarDias(dias), i + 1)[i];
+    if (frecuencia === 'contado') return primero;
     if (frecuencia === 'semanal') return sumarDias(primero, 7 * i);
     if (frecuencia === 'quincenal') return sumarDias(primero, 15 * i);
     const p = partes(primero);
@@ -67,11 +87,11 @@
   function calendario(c) {
     const total = r2(c.total), cuota = r2(c.cuota), n = numPagos(total, cuota);
     const out = [];
-    const fechasFijas = c.frecuencia === 'dias' ? fechasDias(c.primerPago, normalizarDias(c.diasMes), n) : null;
+    const fechas = fechasDeCuenta(c, n);
     for (let i = 0; i < n; i++) {
       const acum = Math.min(r2(cuota * (i + 1)), total);
       const antes = Math.min(r2(cuota * i), total);
-      const fecha = fechasFijas ? fechasFijas[i] : fechaPago(c.primerPago, c.frecuencia, i);
+      const fecha = fechas[i];
       if (!fecha) break;
       out.push({ n: i + 1, fecha, monto: r2(acum - antes), acum });
     }
@@ -190,5 +210,5 @@
     return L.join('\n');
   }
 
-  return { normalizarDias, fechasDias, descFrecuencia, tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
+  return { DIAS_SEMANA, diaDeSemana, fechasDeCuenta, normalizarDias, fechasDias, descFrecuencia, tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
 });

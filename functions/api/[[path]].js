@@ -154,11 +154,15 @@ function limpiarDatos(body) {
   for (const x of body.cuentas) {
     if (!x || !RE_ID.test(x.id || '') || idsC.has(x.id) || !ids.has(x.clienteId)) return { error: 'Una cuenta tiene datos inválidos. Recargá la página.' };
     idsC.add(x.id);
-    const total = num(x.total, 1e9), cuota = num(x.cuota, 1e9);
+    const total = num(x.total, 1e9);
+    const cuota = x.frecuencia === 'contado' ? total : num(x.cuota, 1e9); // contado: un solo pago por el total
     if (!total || !cuota) return { error: 'Una cuenta tiene un monto inválido.' };
-    if (!['semanal', 'quincenal', 'mensual', 'dias'].includes(x.frecuencia) || !Logica.esFecha(x.primerPago)) return { error: 'Una cuenta tiene frecuencia o fecha inválida.' };
-    const diasMes = x.frecuencia === 'dias' ? Logica.normalizarDias(x.diasMes) : [];
+    if (!['semanal', 'quincenal', 'mensual', 'contado', 'dias'].includes(x.frecuencia) || !Logica.esFecha(x.primerPago)) return { error: 'Una cuenta tiene frecuencia o fecha inválida.' };
+    let diasMes = ['quincenal', 'mensual', 'dias'].includes(x.frecuencia) ? Logica.normalizarDias(x.diasMes) : [];
+    if (x.frecuencia === 'mensual') diasMes = diasMes.slice(0, 1);
+    if (x.frecuencia === 'quincenal' && diasMes.length > 2) diasMes = diasMes.slice(0, 2);
     if (x.frecuencia === 'dias' && !diasMes.length) return { error: 'Elegí los días del mes en que se paga.' };
+    const diaSemana = x.frecuencia === 'semanal' && Number.isInteger(x.diaSemana) && x.diaSemana >= 0 && x.diaSemana <= 6 ? x.diaSemana : null;
     if (!Array.isArray(x.abonos) || x.abonos.length > MAX_ABONOS) return { error: 'Una cuenta tiene demasiados abonos.' };
     // artículos (una cuenta de versiones viejas trae un solo artículo en texto)
     const legado = !Array.isArray(x.articulos) || !x.articulos.length;
@@ -180,7 +184,7 @@ function limpiarDatos(body) {
       abonos.push({ id: a.id, nro: Math.max(1, Math.min(1e6, a.nro | 0)), fecha: a.fecha, monto, nota: limpiarTexto(a.nota, 200) });
     }
     const cuenta = {
-      id: x.id, clienteId: x.clienteId, articulos, detalle: limpiarTexto(x.detalle, 500), frecuencia: x.frecuencia, diasMes, primerPago: x.primerPago, total, cuota,
+      id: x.id, clienteId: x.clienteId, articulos, detalle: limpiarTexto(x.detalle, 500), frecuencia: x.frecuencia, diasMes, diaSemana, primerPago: x.primerPago, total, cuota,
       estado: x.estado === 'cancelada' ? 'cancelada' : 'activa', creada: +x.creada || 0, abonos,
     };
     Logica.normalizarCuenta(cuenta); // calcula articulo (título) y tieneImg

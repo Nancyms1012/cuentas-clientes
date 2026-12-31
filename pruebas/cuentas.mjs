@@ -114,6 +114,27 @@ const con = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [cuen
   [s] = await call('PUT', '/api/datos', { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.filter((c) => c.id !== 'cuenta-0000008') }, S(ses1)); ok(s === 200, 'limpiar cuenta de días fijos');
 }
 
+// ---- formas de pago: semanal con día, quincenal 15 y 30, mensual con día, contado
+{
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const nueva = (id, extra) => ({ ...cuenta1, id, abonos: [], ...extra });
+  const casos = [
+    nueva('cuenta-pago-sem1', { frecuencia: 'semanal', diaSemana: 5 }),
+    nueva('cuenta-pago-sem2', { frecuencia: 'semanal', diaSemana: 9, diasMes: [15] }),
+    nueva('cuenta-pago-qui1', { frecuencia: 'quincenal', diasMes: ['30', 15, 1] }),
+    nueva('cuenta-pago-men1', { frecuencia: 'mensual', diasMes: [20, 5] }),
+    nueva('cuenta-pago-con1', { frecuencia: 'contado', total: 85000, cuota: 1 }),
+  ];
+  [s] = await call('PUT', '/api/datos', { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [...j.cuentas, ...casos] }, S(ses1)); ok(s === 200, 'guardar cuentas con las cuatro formas de pago');
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const g = (id) => j.cuentas.find((c) => c.id === id);
+  ok(g('cuenta-pago-sem1').diaSemana === 5 && g('cuenta-pago-sem2').diaSemana === null && g('cuenta-pago-sem2').diasMes.length === 0, 'semanal: guarda el día de la semana y descarta valores inválidos');
+  ok(JSON.stringify(g('cuenta-pago-qui1').diasMes) === '[1,15]', 'quincenal: máximo dos días');
+  ok(JSON.stringify(g('cuenta-pago-men1').diasMes) === '[5]', 'mensual: un solo día');
+  ok(g('cuenta-pago-con1').cuota === 85000 && g('cuenta-pago-con1').frecuencia === 'contado', 'contado: el pago es el total');
+  [s] = await call('PUT', '/api/datos', { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.filter((c) => !c.id.startsWith('cuenta-pago-')) }, S(ses1)); ok(s === 200, 'limpiar cuentas de formas de pago');
+}
+
 // ---- varios artículos en una cuenta
 {
   [, j] = await call('GET', '/api/datos', null, S(ses1));

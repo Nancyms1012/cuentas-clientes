@@ -111,5 +111,33 @@ let rq = L.resumen(q1, '2027-01-31');
 eq('atraso con días fijos', [rq.vencido, rq.proxima.fecha, rq.diasAtraso, rq.estado], [40000, '2027-01-15', 16, 'atrasada']);
 rq = L.resumen({ ...q1, abonos: [{ monto: 40000 }] }, '2027-01-31'); eq('al día con días fijos', [rq.corresponde, rq.estado], [0, 'al-dia']);
 t('estado de cuenta describe los días', L.textoEstado('X', { nombre: 'A' }, { ...q1, articulo: 'x' }, '2027-01-31').includes('Los 15 y 30 de cada mes'));
+// semanal con día de la semana (2027-01-01 es viernes)
+const sem = (extra) => ({ total: 40000, cuota: 10000, frecuencia: 'semanal', primerPago: '2027-01-01', abonos: [], ...extra });
+eq('día de la semana', [L.diaDeSemana('2027-01-01'), L.diaDeSemana('2027-01-03')], [5, 0]);
+eq('semanal sin día: igual que antes', L.calendario(sem()).map((x) => x.fecha), ['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22']);
+eq('semanal los viernes (la fecha de inicio ya es viernes)', L.calendario(sem({ diaSemana: 5 })).map((x) => x.fecha), ['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22']);
+eq('semanal los lunes desde un viernes', L.calendario(sem({ diaSemana: 1 })).map((x) => x.fecha), ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25']);
+eq('semanal los domingos', L.calendario(sem({ diaSemana: 0 }))[0].fecha, '2027-01-03');
+eq('semanal los jueves desde un viernes', L.calendario(sem({ diaSemana: 4 }))[0].fecha, '2027-01-07');
+eq('descripción semanal', L.descFrecuencia(sem({ diaSemana: 3 })), 'Semanal · los miércoles');
+// quincenal con 15 y 30 / mensual con un día
+const qn = (extra) => ({ total: 40000, cuota: 10000, frecuencia: 'quincenal', primerPago: '2027-01-10', abonos: [], ...extra });
+eq('quincenal 15 y 30', L.calendario(qn({ diasMes: [15, 30] })).map((x) => x.fecha), ['2027-01-15', '2027-01-30', '2027-02-15', '2027-02-28']);
+eq('quincenal sin días: cada 15 días como antes', L.calendario(qn()).map((x) => x.fecha), ['2027-01-10', '2027-01-25', '2027-02-09', '2027-02-24']);
+eq('descripción quincenal', L.descFrecuencia(qn({ diasMes: [15, 30] })), 'Quincenal · los 15 y 30 de cada mes');
+const mn = (extra) => ({ total: 30000, cuota: 10000, frecuencia: 'mensual', primerPago: '2027-01-20', abonos: [], ...extra });
+eq('mensual el día 15 desde el 20', L.calendario(mn({ diasMes: [15] })).map((x) => x.fecha), ['2027-02-15', '2027-03-15', '2027-04-15']);
+eq('mensual el 30 pasa por febrero', L.calendario(mn({ diasMes: [30], primerPago: '2027-01-01' })).map((x) => x.fecha), ['2027-01-30', '2027-02-28', '2027-03-30']);
+eq('mensual sin día: mismo día de cada mes como antes', L.calendario(mn()).map((x) => x.fecha), ['2027-01-20', '2027-02-20', '2027-03-20']);
+eq('mensual usa solo un día', L.calendario(mn({ diasMes: [5, 20] })).map((x) => x.fecha), ['2027-02-05', '2027-03-05', '2027-04-05']);
+eq('descripción mensual', L.descFrecuencia(mn({ diasMes: [15] })), 'Mensual · el 15 de cada mes');
+// contado
+const ct = { total: 85000, cuota: 85000, frecuencia: 'contado', primerPago: '2027-02-10', abonos: [] };
+eq('contado: un solo pago por el total', L.calendario(ct).map((x) => [x.fecha, x.monto]), [['2027-02-10', 85000]]);
+let rc = L.resumen(ct, '2027-02-09'); eq('contado antes de la fecha', [rc.corresponde, rc.estado, rc.proxima.falta], [0, 'al-dia', 85000]);
+rc = L.resumen(ct, '2027-02-10'); eq('contado el día del pago', [rc.deHoy, rc.corresponde], [85000, 85000]);
+rc = L.resumen({ ...ct, abonos: [{ monto: 30000 }] }, '2027-02-20'); eq('contado con abono parcial vencido', [rc.vencido, rc.estado, rc.diasAtraso], [55000, 'atrasada', 10]);
+rc = L.resumen({ ...ct, abonos: [{ monto: 85000 }] }, '2027-03-20'); eq('contado pagado', [rc.estado, rc.saldo], ['saldada', 0]);
+eq('descripción contado', L.descFrecuencia(ct), 'Contado (un solo pago)');
 console.log(`logica: ${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);
