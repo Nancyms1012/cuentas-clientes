@@ -17,7 +17,7 @@
 4. El calendario de pagos se arma solo y marca los atrasados.
 
 ## Registrar un abono
-En la cuenta tocá **💵 Registrar abono**, revisá el monto y la fecha y guardá. Se abre el **comprobante**: tocá **💬 Enviar por WhatsApp** y en WhatsApp solo tocá enviar. También podés **compartir como imagen**. Cada abono tiene un botón 🧾 para volver a enviar su comprobante y ✏️ para corregirlo o eliminarlo.
+En la cuenta tocá **💵 Registrar abono**, revisá el monto y la fecha y guardá. Se abre el **comprobante**: tocá **💬 Enviar por WhatsApp** y en WhatsApp solo tocá enviar. También podés **compartir como imagen**. En la cuenta, **Abonos** muestra de entrada solo el último; tocá **Ver todos** para abrir la lista completa, del más nuevo al más viejo. Cada abono tiene un botón 🧾 para volver a enviar su comprobante y ✏️ para corregirlo o eliminarlo.
 
 ## Pantalla Hoy
 Muestra lo **atrasado**, lo **de hoy** y el **total que corresponde cobrar**. Desde ahí podés abonar directo.

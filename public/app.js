@@ -130,6 +130,7 @@
   }
   function ir(vista, clienteId, cuentaId) {
     V.vista = vista;
+    if (vista === 'cuenta') V.abonosAbiertos = false; // al entrar a una cuenta, solo se ve el último abono
     if (clienteId !== undefined) V.clienteId = clienteId;
     if (cuentaId !== undefined) V.cuentaId = cuentaId;
     render(); window.scrollTo(0, 0);
@@ -202,8 +203,10 @@
       ${r.activa && r.proxima ? `<p style="margin:.4rem 0 0">Próximo pago: <b>${L.fechaCorta(r.proxima.fecha)}</b> · ${D(r.proxima.falta)}</p>` : ''}</div>`;
     h += `<div class="fila" style="margin-bottom:1rem">${r.saldo >= 0.005 ? '<button class="btn" data-acc="abonar" data-id="' + esc(c.id) + '">💵 Registrar abono</button>' : ''}<button class="btn sec" data-acc="estado-cuenta">📲 Estado de cuenta</button><button class="btn sec" data-acc="editar-cuenta">✏️ Editar</button></div>`;
     h += '</div><div>'; // segunda columna: abonos y calendario
-    h += `<div class="tarjeta"><h2>Abonos (${abonos.length})</h2>`;
-    h += abonos.length ? `<table class="lista">${abonos.map((a) => `<tr><td>${L.fechaCorta(a.fecha)}<div class="nota">Recibo ${a.nro}${a.nota ? ' · ' + esc(a.nota) : ''}</div></td><td class="der"><b>${D(a.monto)}</b></td>
+    const verTodos = V.abonosAbiertos || abonos.length <= 1;
+    h += `<div class="tarjeta"><div class="fila entre"><h2 style="margin:0">Abonos (${abonos.length})</h2>${abonos.length > 1 ? `<button class="btn chico sec" data-acc="alternar-abonos" aria-expanded="${verTodos}">${verTodos ? 'Ocultar anteriores ▴' : `Ver todos (${abonos.length}) ▾`}</button>` : ''}</div>`;
+    if (!verTodos) h += '<p class="nota" style="margin:.5rem 0 0">Último abono</p>';
+    h += abonos.length ? `<table class="lista">${(verTodos ? abonos : abonos.slice(0, 1)).map((a) => `<tr><td>${L.fechaCorta(a.fecha)}<div class="nota">Recibo ${a.nro}${a.nota ? ' · ' + esc(a.nota) : ''}</div></td><td class="der"><b>${D(a.monto)}</b></td>
       <td class="der"><button class="btn chico sec" data-acc="comprobante" data-id="${esc(a.id)}" aria-label="Comprobante">🧾</button> <button class="btn chico sec" data-acc="editar-abono" data-id="${esc(a.id)}" aria-label="Editar abono">✏️</button></td></tr>`).join('')}</table>` : '<p class="nota">Todavía no hay abonos.</p>';
     h += `</div><div class="tarjeta"><h2>Calendario de pagos</h2><table class="lista">${r.cuotas.map((q) => `<tr class="${q.estado}"><td>${q.n}. ${L.fechaCorta(q.fecha)}</td><td class="der">${D(q.monto)}</td>
       <td class="der estado">${{ pagada: '✓ Pagada', vencida: q.parcial ? 'Falta ' + D(q.falta) : 'Atrasada', hoy: q.parcial ? 'Hoy · falta ' + D(q.falta) : 'Hoy', pendiente: q.parcial ? 'Falta ' + D(q.falta) : '' }[q.estado]}</td></tr>`).join('')}</table></div>`;
@@ -625,6 +628,7 @@
       S.cuentas = S.cuentas.filter((x) => x.id !== c.id); c.articulos.forEach((a) => imgs.delete(a.id)); ir('cliente', c.clienteId); guardar();
     },
     abonar: (el) => { const c = cuenta(el.dataset.id); if (L.resumen(c, hoy()).saldo < 0.005) return aviso('Esta cuenta ya está pagada.'); formAbono(c.id); },
+    'alternar-abonos': () => { V.abonosAbiertos = !V.abonosAbiertos; render(); },
     'editar-abono': (el) => formAbono(V.cuentaId, el.dataset.id),
     comprobante: (el) => comprobante(V.cuentaId, el.dataset.id),
     'estado-cuenta': () => estadoCuenta(cuenta(V.cuentaId)),

@@ -222,6 +222,23 @@ await new Promise((r) => setTimeout(r, 50));
   w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== p1 && c !== p2); w.__app.render();
   ok(!$('#contenido').textContent.includes('Próximos cobros') && !$$('.grupo-fecha').length && !$('#contenido').textContent.includes('Perfume Lejano'), 'sin pagos en 7 días no aparece la sección');
   w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== lejos); w.__app.render(); }
+// ---- abonos colapsables: primero el último
+{ const cl = w.__app.S.clientes[0];
+  const ca = { id: 'cuenta-abonos-01', clienteId: cl.id, articulos: [{ id: 'art-abonos-001', nombre: 'Perfume Abonos', cantidad: 1, precio: 0, tieneImg: false }], articulo: 'Perfume Abonos', detalle: '', diasMes: [], frecuencia: 'semanal', primerPago: '2030-01-10', total: 100000, cuota: 10000, estado: 'activa', creada: 1,
+    abonos: [{ id: 'abono-aaaaaa01', nro: 1, fecha: '2030-01-10', monto: 10000, nota: 'uno' }, { id: 'abono-aaaaaa03', nro: 3, fecha: '2030-01-24', monto: 30000, nota: 'tres' }, { id: 'abono-aaaaaa02', nro: 2, fecha: '2030-01-17', monto: 20000, nota: 'dos' }] };
+  w.__app.S.cuentas.push(ca); w.__app.ir('cuenta', cl.id, ca.id);
+  const filasAb = () => $$('.cuenta-cols > div')[1].querySelectorAll('table.lista')[0].querySelectorAll('tr');
+  ok(filasAb().length === 1 && filasAb()[0].textContent.includes('tres'), 'abonos: de entrada solo se ve el último (por fecha)');
+  ok($('[data-acc=alternar-abonos]').textContent.includes('Ver todos (3)') && $$('.cuenta-cols > div')[1].textContent.includes('Último abono'), 'abonos: botón para ver todos');
+  click($('[data-acc=alternar-abonos]'));
+  ok(filasAb().length === 3 && [...filasAb()].map((r) => /uno|dos|tres/.exec(r.textContent)[0]).join() === 'tres,dos,uno', 'abonos: al abrir se ven todos, del más nuevo al más viejo');
+  ok($('[data-acc=alternar-abonos]').textContent.includes('Ocultar'), 'abonos: botón para ocultar');
+  click($('[data-acc=editar-abono]')); const fab = $('.fondo-modal'); poner('#b-nota', 'tres editado', fab); enviar($('form', fab));
+  ok(await esperar(() => w.__app.S.cuentas.find((c) => c.id === ca.id).abonos.some((a) => a.nota === 'tres editado')) && filasAb().length === 3, 'abonos: al guardar un cambio la lista sigue abierta');
+  click($('[data-acc=alternar-abonos]')); ok(filasAb().length === 1, 'abonos: se vuelve a cerrar');
+  w.__app.ir('clientes'); w.__app.ir('cuenta', cl.id, ca.id); ok(filasAb().length === 1, 'abonos: al volver a entrar a la cuenta está cerrado');
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.id !== ca.id); w.__app.ir('clientes');
+  await esperar(() => $('#guardado').textContent.includes('Guardado')); }
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');
