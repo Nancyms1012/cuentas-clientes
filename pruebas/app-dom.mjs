@@ -139,6 +139,22 @@ click($('#btn-atras')); click($('[data-acc=alternar-cuenta]') || $('[data-acc=ve
 await esperar(() => $('#guardado').textContent.includes('Guardado'));
 w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.articulo !== 'Perfume Dior'); w.__app.ir('hoy');
 await new Promise((r) => setTimeout(r, 50));
+// ---- suma automática del total con varios artículos
+{ click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
+  click($('[data-acc=nueva-cuenta]')); const fs2 = $('.fondo-modal');
+  poner('.a-nom', 'Perfume A', fs2); click($('#c-mas', fs2)); poner('.a-nom', 'Perfume B', $$('.art', fs2)[1]);
+  poner('.a-precio', '20000', $$('.art', fs2)[0]);
+  ok($('#c-suma', fs2).textContent.includes('Escribí el precio de cada artículo') && $('#c-total', fs2).value === '', 'con un precio faltante avisa y no suma');
+  poner('.a-precio', '35000', $$('.art', fs2)[1]);
+  ok($('#c-total', fs2).value === '55000' && $('#c-suma', fs2).textContent.includes('55'), 'con todos los precios, el total se suma solo');
+  poner('.a-cant', '2', $$('.art', fs2)[0]); ok($('#c-total', fs2).value === '75000', 'cambiar la cantidad actualiza el total (2 × 20.000 + 35.000)');
+  click($('#c-mas', fs2)); ok($('#c-total', fs2).value === '75000', 'un artículo nuevo sin precio no borra la suma');
+  poner('.a-precio', '10000', $$('.art', fs2)[2]); ok($('#c-total', fs2).value === '85000', 'tercer artículo con precio suma al total');
+  click($$('.a-del', fs2)[2]); ok($('#c-total', fs2).value === '75000', 'quitar un artículo resta del total');
+  poner('#c-total', '70000', fs2); ok(!$('#c-usar-suma', fs2).classList.contains('oculto'), 'si escribió otro total, ofrece usar la suma');
+  poner('.a-precio', '36000', $$('.art', fs2)[1]); ok($('#c-total', fs2).value === '70000', 'un total escrito a mano no se pisa');
+  click($('#c-usar-suma', fs2)); ok($('#c-total', fs2).value === '76000' && $('#c-usar-suma', fs2).classList.contains('oculto'), 'botón "usar la suma"');
+  click($('.fondo-modal [data-cerrar]')); }
 // ---- cuenta con días fijos (15 y 30)
 click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
 click($('[data-acc=nueva-cuenta]')); let fd = $('.fondo-modal');

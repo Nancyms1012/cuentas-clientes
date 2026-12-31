@@ -256,14 +256,14 @@
     const nuevaArt = () => ({ id: nuevoId(), nombre: '', cantidad: 1, precio: 0, tieneImg: false, img: null, quitar: false });
     const arts = c ? c.articulos.map((a) => Object.assign({}, a, { img: null, quitar: false })) : [nuevaArt()];
     const sugs = {};
-    let ultimo = c ? 'cuota' : 'n', primerTocado = !!c, totalTocado = !!c; // al editar, el monto de cada pago guardado manda
+    let ultimo = c ? 'cuota' : 'n', primerTocado = !!c, totalTocado = false; // al editar, el monto de cada pago guardado manda
     const f = modal(`<h2>${c ? 'Editar cuenta' : 'Nueva cuenta'}</h2><form>
       <div id="c-arts"></div>
       <button type="button" class="btn chico sec" id="c-mas">+ Agregar otro artículo</button>
       <label>Detalle de la cuenta (opcional)</label><textarea id="c-det" maxlength="500" placeholder="Color, talla, modelo…">${esc(c ? c.detalle : '')}</textarea>
       <div class="dos"><div><label>Monto total (₡)</label><input type="number" id="c-total" inputmode="decimal" min="1" step="any" required value="${c ? c.total : ''}"></div>
       <div><label>Forma de pago</label><select id="c-frec">${Object.keys(FREC).map((k) => `<option value="${k}"${k === frec0 ? ' selected' : ''}>${FREC[k]}</option>`).join('')}</select></div></div>
-      <p class="nota" id="c-suma"></p>
+      <p class="nota" id="c-suma" style="margin-bottom:.2rem"></p><button type="button" class="btn chico sec oculto" id="c-usar-suma">Usar la suma como monto total</button>
       <div id="c-dias-caja" class="${frec0 === 'dias' ? '' : 'oculto'}"><label>Días del mes en que se paga</label>
         <input type="text" id="c-dias" inputmode="numeric" placeholder="15, 30" value="${esc(c && c.frecuencia === 'dias' ? c.diasMes.join(', ') : '15, 30')}">
         <div class="fila" style="margin-top:.3rem"><button type="button" class="btn chico sec" data-dias="15, 30">15 y 30</button><button type="button" class="btn chico sec" data-dias="1, 15">1 y 15</button><button type="button" class="btn chico sec" data-dias="5, 20">5 y 20</button><button type="button" class="btn chico sec" data-dias="30">Solo 30</button></div>
@@ -297,11 +297,19 @@
       $('.a-quitar', fila).classList.toggle('oculto', !hayFoto(a));
     }
     function dibujarArts() { lista.innerHTML = arts.map(filaHtml).join(''); arts.forEach((a, i) => prevFila(i)); }
+    const activas = () => arts.filter((a) => a.nombre.trim() || a.precio > 0);
     function sumaPrecios() { return arts.reduce((t, a) => t + (a.precio > 0 ? a.precio * a.cantidad : 0), 0); }
-    function actualizarSuma() {
-      const t = Math.round(sumaPrecios() * 100) / 100;
-      q('#c-suma').textContent = t > 0 ? `Suma de los artículos con precio: ${D(t)}` : '';
-      if (t > 0 && !totalTocado) { q('#c-total').value = t; recalcular(); }
+    /* Con el precio de cada artículo, el monto total se suma solo (cantidad × precio) hasta que la vendedora lo escriba a mano. */
+    function actualizarSuma(cambio) {
+      const lista2 = activas(), t = Math.round(sumaPrecios() * 100) / 100;
+      const todos = lista2.length > 0 && lista2.every((a) => a.precio > 0);
+      const nota = q('#c-suma'), usar = q('#c-usar-suma');
+      usar.classList.add('oculto');
+      if (todos) {
+        nota.textContent = `Suma de los artículos: ${D(t)}`;
+        if (cambio && !totalTocado) { q('#c-total').value = t; recalcular(); }
+        else if (num(q('#c-total').value) !== t) usar.classList.remove('oculto');
+      } else nota.textContent = lista2.length > 1 ? 'Escribí el precio de cada artículo y el monto total se suma solo.' : '';
     }
     async function buscar(i, auto) {
       const a = arts[i], fila = $$('.art', lista)[i], texto = a.nombre.trim();
@@ -331,7 +339,7 @@
       if (e.target.classList.contains('a-nom')) a.nombre = e.target.value;
       else if (e.target.classList.contains('a-cant')) a.cantidad = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
       else if (e.target.classList.contains('a-precio')) a.precio = num(e.target.value) > 0 ? num(e.target.value) : 0;
-      actualizarSuma();
+      actualizarSuma(true);
     });
     lista.addEventListener('change', async (e) => {
       const fila = e.target.closest('.art'); if (!fila) return;
@@ -348,12 +356,12 @@
       if (t.closest('.a-subir')) $('.a-file', fila).click();
       else if (t.closest('.a-buscar')) buscar(i, false);
       else if (t.closest('.a-quitar')) { a.img = null; a.quitar = true; prevFila(i); }
-      else if (t.closest('.a-del')) { arts.splice(i, 1); dibujarArts(); actualizarSuma(); }
+      else if (t.closest('.a-del')) { arts.splice(i, 1); dibujarArts(); actualizarSuma(true); }
       else if (t.closest('[data-k]')) elegirSugerencia(i, +t.closest('[data-k]').dataset.k);
     });
     q('#c-mas').addEventListener('click', () => {
       if (arts.length >= 20) return aviso('Máximo 20 artículos por cuenta.', true);
-      arts.push(nuevaArt()); dibujarArts(); const n = $$('.a-nom', lista); n[n.length - 1].focus();
+      arts.push(nuevaArt()); dibujarArts(); actualizarSuma(true); const n = $$('.a-nom', lista); n[n.length - 1].focus();
     });
     dibujarArts();
 
@@ -374,14 +382,15 @@
       if (cal.length) q('#c-calc').textContent = `${n} ${n === 1 ? 'pago' : 'pagos'} de ${D(cu)}${n > 1 ? ' (el último ' + D(cal[n - 1].monto) + ')' : ''} · del ${L.fechaCorta(cal[0].fecha)} al ${L.fechaCorta(cal[cal.length - 1].fecha)}`;
       else q('#c-calc').textContent = '';
     }
-    q('#c-total').addEventListener('input', () => { totalTocado = true; recalcular(); });
+    q('#c-total').addEventListener('input', () => { totalTocado = true; recalcular(); actualizarSuma(false); });
+    q('#c-usar-suma').addEventListener('click', () => { totalTocado = false; actualizarSuma(true); });
     q('#c-n').addEventListener('input', () => recalcular('n'));
     q('#c-cuota').addEventListener('input', () => recalcular('cuota'));
     q('#c-primer').addEventListener('input', () => { primerTocado = true; recalcular(); });
     q('#c-frec').addEventListener('change', () => { if (!primerTocado) q('#c-primer').value = q('#c-frec').value === 'dias' ? hoy() : L.fechaPago(hoy(), q('#c-frec').value, 1); recalcular(); });
     q('#c-dias').addEventListener('input', () => recalcular());
     q('#c-dias-caja').addEventListener('click', (e) => { const b = e.target.closest('[data-dias]'); if (b) { q('#c-dias').value = b.dataset.dias; recalcular(); } });
-    recalcular(); actualizarSuma();
+    recalcular(); actualizarSuma(false);
 
     $('form', f).addEventListener('submit', async (e) => {
       e.preventDefault();
