@@ -211,7 +211,7 @@ export function correoCobros(u, datos, hoy, origen, prueba) {
   const enlace = origen ? `<p><a href="${esc(origen)}/">Abrir la app</a></p>` : '';
   const aviso = prueba ? '<p>Este es un correo de prueba: así llegan los recordatorios.</p>' : '';
   let cuerpo = aviso;
-  if (!cb.lista.length) cuerpo += `<p>Hoy no tenés cobros pendientes.</p>`;
+  if (!cb.lista.length) cuerpo += `<p>Hoy no tenés cobros atrasados ni de hoy.</p>`;
   else {
     cuerpo += `<table style="border-collapse:collapse;margin:0 0 12px"><tr><td style="padding:2px 14px 2px 0">Atrasado</td><td style="text-align:right"><b>${D(cb.atrasado)}</b></td></tr>
 <tr><td style="padding:2px 14px 2px 0">De hoy</td><td style="text-align:right"><b>${D(cb.hoy)}</b></td></tr>
@@ -222,6 +222,14 @@ export function correoCobros(u, datos, hoy, origen, prueba) {
 <div><b>${esc(x.cliente.nombre)}</b> · ${esc(x.cuenta.articulo)}</div>
 <div><b>${D(x.r.corresponde)}</b> <span style="color:#555">(${esc(det)})</span></div>
 <div style="font-size:13px;color:#555">Saldo de la cuenta: ${D(x.r.saldo)}</div></div>`;
+    }
+  }
+  const prox = Logica.proximos(datos, hoy, 7);
+  if (prox.length) {
+    cuerpo += `<h3 style="margin:16px 0 6px;font-size:15px">Próximos 7 días</h3>`;
+    for (const g of prox) {
+      cuerpo += `<div style="margin:8px 0 2px"><b>${esc(Logica.etiquetaFecha(g.fecha, hoy))}</b> · ${D(g.total)}</div>`;
+      for (const x of g.items) cuerpo += `<div style="padding:2px 0 2px 10px;color:#333">${esc(x.cliente.nombre)} · ${esc(x.cuenta.articulo)}: ${D(x.monto)}</div>`;
     }
   }
   const n = cb.lista.length;

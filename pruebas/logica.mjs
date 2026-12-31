@@ -139,5 +139,17 @@ rc = L.resumen(ct, '2027-02-10'); eq('contado el día del pago', [rc.deHoy, rc.c
 rc = L.resumen({ ...ct, abonos: [{ monto: 30000 }] }, '2027-02-20'); eq('contado con abono parcial vencido', [rc.vencido, rc.estado, rc.diasAtraso], [55000, 'atrasada', 10]);
 rc = L.resumen({ ...ct, abonos: [{ monto: 85000 }] }, '2027-03-20'); eq('contado pagado', [rc.estado, rc.saldo], ['saldada', 0]);
 eq('descripción contado', L.descFrecuencia(ct), 'Contado (un solo pago)');
+// próximos cobros por fecha
+const dp = { clientes: [{ id: 'a', nombre: 'Ana' }, { id: 'b', nombre: 'Beto' }], cuentas: [
+  { id: 'c1', clienteId: 'a', articulo: 'Perfume', total: 40000, cuota: 10000, frecuencia: 'quincenal', diasMes: [15, 30], primerPago: '2027-01-10', abonos: [] },
+  { id: 'c2', clienteId: 'b', articulo: 'Zapatos', total: 20000, cuota: 10000, frecuencia: 'mensual', diasMes: [15], primerPago: '2027-01-01', abonos: [] },
+  { id: 'c3', clienteId: 'b', articulo: 'Cancelada', total: 20000, cuota: 10000, frecuencia: 'mensual', diasMes: [15], primerPago: '2027-01-01', abonos: [], estado: 'cancelada' }] };
+const px = L.proximos(dp, '2027-01-12', 45);
+eq('próximos agrupados por fecha', px.map((g) => [g.fecha, g.total, g.items.length]), [['2027-01-15', 20000, 2], ['2027-01-30', 10000, 1], ['2027-02-15', 20000, 2]]);
+eq('próximos: dentro del límite de días', L.proximos(dp, '2027-01-12', 5).map((g) => g.fecha), ['2027-01-15']);
+eq('próximos ordena por cliente', px[0].items.map((x) => x.cliente.nombre), ['Ana', 'Beto']);
+const dp2 = JSON.parse(JSON.stringify(dp)); dp2.cuentas[0].abonos = [{ monto: 15000 }];
+eq('próximos descuenta lo ya abonado', L.proximos(dp2, '2027-01-12', 20).map((g) => [g.fecha, g.items.filter((x) => x.cliente.nombre === 'Ana').map((x) => x.monto)]).slice(0, 2), [['2027-01-15', []], ['2027-01-30', [5000]]]);
+eq('etiqueta de fecha', [L.etiquetaFecha('2027-01-15', '2027-01-12'), L.etiquetaFecha('2027-01-13', '2027-01-12')], ['Viernes 15/01/2027', 'Mañana · Miércoles 13/01/2027']);
 console.log(`logica: ${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

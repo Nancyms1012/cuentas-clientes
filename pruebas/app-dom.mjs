@@ -204,6 +204,18 @@ await new Promise((r) => setTimeout(r, 50));
   ok($('#c-dia-m', fv).value === '20' && $('#c-calc', fv).textContent.includes('20/01/2030') && $('#c-calc', fv).textContent.includes('20/03/2030'), 'cuenta mensual vieja: se propone el mismo día (20)');
   click($('.fondo-modal [data-cerrar]'));
   w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.id !== v1.id && c.id !== v2.id); w.__app.ir('clientes'); }
+// ---- próximos cobros por fecha en Hoy
+{ const c1 = w.__app.S.clientes[0];
+  const mk = (id, art, extra) => ({ id, clienteId: c1.id, articulos: [{ id: 'art-' + id.slice(-8), nombre: art, cantidad: 1, precio: 0, tieneImg: false }], articulo: art, detalle: '', total: 30000, cuota: 10000, estado: 'activa', creada: 1, abonos: [], diasMes: [], ...extra });
+  const fut = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const p1 = mk('cuenta-prox-0001', 'Perfume Uno', { frecuencia: 'semanal', primerPago: fut(2) }), p2 = mk('cuenta-prox-0002', 'Perfume Dos', { frecuencia: 'semanal', primerPago: fut(2) });
+  w.__app.S.cuentas.push(p1, p2); click($('#nav [data-vista=hoy]'));
+  const tx = $('#contenido').textContent;
+  ok(tx.includes('Próximos cobros') && tx.includes('Perfume Uno') && tx.includes('Perfume Dos') && tx.includes('pago 1'), 'Hoy lista los próximos cobros');
+  const gr = $$('.grupo-fecha'); ok(gr.length >= 1 && gr[0].textContent.includes('₡20 000') || gr[0].textContent.includes('20'), 'agrupados por fecha con el total de cada día');
+  ok($$('.grupo-fecha').filter((g) => g.textContent.includes(w.Logica.fechaCorta(fut(2)))).length === 1, 'las dos cuentas de la misma fecha van bajo un solo encabezado');
+  ok(tx.indexOf('Atrasados y de hoy') < tx.indexOf('Próximos cobros'), 'primero lo atrasado y de hoy, después lo que viene');
+  w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c !== p1 && c !== p2); w.__app.render(); }
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');
@@ -212,7 +224,7 @@ click($('[data-acc=abonar]')); fa = $('.fondo-modal'); ok(!!fa && $('h2', fa).te
 poner('#b-monto', '70000', fa); enviar($('form', fa));
 ok(await esperar(() => $('.fondo-modal pre')), 'comprobante al saldar'); ok($('.fondo-modal pre').textContent.includes('cancelada en su totalidad'), 'comprobante dice cuenta cancelada');
 click($('.fondo-modal [data-cerrar]'));
-ok($('#contenido').textContent.includes('No tenés cobros pendientes'), 'cuenta saldada ya no se cobra');
+ok($('#contenido').textContent.includes('No tenés cobros atrasados ni para hoy'), 'cuenta saldada ya no se cobra');
 
 // ---- clientes
 click($('#nav [data-vista=clientes]'));

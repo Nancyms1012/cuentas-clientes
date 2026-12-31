@@ -166,6 +166,33 @@
     if (arts.length > 1) return ['Artículos:'].concat(arts.map((a) => `• ${a.cantidad > 1 ? a.cantidad + ' × ' : ''}${a.nombre}`));
     return [`Artículo: ${c.articulo}`];
   }
+  /* Pagos que vienen (después de hoy, hasta `dias` días), agrupados por fecha: lo que falta de cada cuota que todavía no vence. */
+  function proximos(doc, hoy, dias) {
+    const limite = sumarDias(hoy, dias || 45);
+    const clientes = new Map(((doc && doc.clientes) || []).map((x) => [x.id, x]));
+    const porFecha = new Map();
+    for (const c of (doc && doc.cuentas) || []) {
+      const cliente = clientes.get(c.clienteId);
+      if (!cliente) continue;
+      const r = resumen(c, hoy);
+      if (!r.activa) continue;
+      for (const q of r.cuotas) {
+        if (q.estado !== 'pendiente' || q.fecha > limite || q.falta < 0.005) continue;
+        if (!porFecha.has(q.fecha)) porFecha.set(q.fecha, []);
+        porFecha.get(q.fecha).push({ cuenta: c, cliente, monto: q.falta, n: q.n });
+      }
+    }
+    return Array.from(porFecha.keys()).sort().map((fecha) => {
+      const items = porFecha.get(fecha).sort((a, b) => a.cliente.nombre.localeCompare(b.cliente.nombre));
+      return { fecha, items, total: r2(items.reduce((t, x) => t + x.monto, 0)) };
+    });
+  }
+  function etiquetaFecha(f, hoy) {
+    const d = DIAS_SEMANA[diaDeSemana(f)];
+    const nombre = d[0].toUpperCase() + d.slice(1);
+    const dif = diasEntre(hoy, f);
+    return `${dif === 1 ? 'Mañana · ' : ''}${nombre} ${fechaCorta(f)}`;
+  }
   function dinero(n) { return '₡' + r2(n).toLocaleString('es-CR', { maximumFractionDigits: 2 }); }
   function fechaCorta(f) { if (!esFecha(f)) return ''; const p = partes(f); return `${String(p.d).padStart(2, '0')}/${String(p.m).padStart(2, '0')}/${p.y}`; }
 
@@ -210,5 +237,5 @@
     return L.join('\n');
   }
 
-  return { DIAS_SEMANA, diaDeSemana, fechasDeCuenta, normalizarDias, fechasDias, descFrecuencia, tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
+  return { proximos, etiquetaFecha, DIAS_SEMANA, diaDeSemana, fechasDeCuenta, normalizarDias, fechasDias, descFrecuencia, tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
 });

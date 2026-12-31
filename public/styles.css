@@ -100,3 +100,7 @@ tr.hoy .estado{color:var(--amarillo);font-weight:700}
 .modal h2{font-size:1.1rem}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#222;color:#fff;padding:.6rem 1rem;border-radius:999px;z-index:30;font-size:.9rem;max-width:90%}
 .toast.mal{background:var(--rojo);color:#fff}
+.sec-tit{font-size:1rem;margin:1.1rem 0 .5rem}
+.sec-tit .nota{font-weight:400}
+.grupo-fecha{display:flex;justify-content:space-between;align-items:baseline;margin:.9rem 0 .35rem;padding:0 .2rem;font-weight:700}
+.grupo-fecha span{color:var(--acento-osc)}

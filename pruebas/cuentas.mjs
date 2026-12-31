@@ -239,6 +239,9 @@ let c = correoCobros({ nombre: 'Laura' }, datos, hoyS, 'https://x.test');
 ok(c.n === 1 && c.total === 60000, 'correo: calcula total (2 atrasados + hoy)');
 ok(!c.html.includes('<script>') && !c.html.includes('<b>Olla') && c.html.includes('Ana &lt;script&gt;'), 'correo: texto escapado');
 ok(c.html.includes('Total que corresponde cobrar') && c.asunto.startsWith('Cobros de hoy'), 'correo: asunto y total');
+const proxDatos = { config: {}, clientes: [{ id: 'cliente-000001', nombre: 'Ana' }], cuentas: [{ ...cuenta1, frecuencia: 'semanal', primerPago: hoy(3), total: 40000, cuota: 20000, articulo: 'Perfume' }] };
+c = correoCobros({ nombre: 'L' }, proxDatos, hoyS, '');
+ok(c.n === 0 && c.html.includes('Próximos 7 días') && c.html.includes('Ana') && c.html.includes('Perfume'), 'correo: lista los próximos pagos de la semana por fecha');
 c = correoCobros({ nombre: 'L' }, { config: {}, clientes: [], cuentas: [] }, hoyS, '', true);
 ok(c.n === 0 && c.asunto.startsWith('Prueba:'), 'correo de prueba sin cobros');
 
