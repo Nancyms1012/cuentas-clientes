@@ -235,12 +235,15 @@ ok($('#contenido').textContent.includes('No tenés cobros atrasados ni para hoy'
 // ---- clientes
 click($('#nav [data-vista=clientes]'));
 ok($('#lista-clientes').textContent.includes('Ana Pérez') && $('#lista-clientes').textContent.includes('0 cuentas activas'), 'lista de clientes con cuentas activas');
-ok($('#lista-clientes .clientes-grid') && $$('#lista-clientes .cliente-card').length === 1, 'clientes en una cuadrícula de tarjetas');
+ok(!$('#lista-clientes .clientes-grid') && $$('#lista-clientes .fila-item').length === 1, 'la lista de clientes es una sola columna');
 poner('#buscar', 'zzz'); ok($('#lista-clientes').textContent.includes('No hay clientes'), 'buscar sin resultados');
 poner('#buscar', 'ana'); ok($('#lista-clientes').textContent.includes('Ana Pérez'), 'buscar por nombre');
 click($('[data-acc=ver-cliente]')); ok(!!$('#btn-atras') && !$('#btn-atras').classList.contains('oculto'), 'botón volver visible');
+ok($$('.clientes-grid .cliente-card').length >= 1 && $('.cliente-card .cc-saldo'), 'al entrar a un cliente, sus cuentas van en una cuadrícula de dos columnas');
 ok($('#contenido').textContent.includes('Pagada'), 'cuenta pagada en la carpeta del cliente');
-click($('[data-acc=ver-cuenta]')); click($('#btn-atras')); ok($('#titulo').textContent === 'Ana Pérez', 'volver de la cuenta al cliente');
+click($('[data-acc=ver-cuenta]'));
+ok($$('.cuenta-cols > div').length === 2 && $$('.cuenta-cols > div')[0].textContent.includes('Estado de cuenta') && $$('.cuenta-cols > div')[1].textContent.includes('Abonos') && $$('.cuenta-cols > div')[1].textContent.includes('Calendario de pagos'), 'la cuenta va en dos columnas: resumen a la izquierda, abonos y calendario a la derecha');
+click($('#btn-atras')); ok($('#titulo').textContent === 'Ana Pérez', 'volver de la cuenta al cliente');
 click($('[data-acc=ver-cuenta]'));
 click($('[data-acc=alternar-cuenta]')); ok($('#contenido').textContent.includes('Cancelada') && $('[data-acc=alternar-cuenta]').textContent === 'Reactivar', 'cancelar cuenta');
 click($('[data-acc=alternar-cuenta]'));

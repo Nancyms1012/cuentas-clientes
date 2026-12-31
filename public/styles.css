@@ -21,7 +21,7 @@ header.top h1{font-size:1.1rem;margin:0;flex:1;white-space:nowrap;overflow:hidde
 header.top .atras{border:0;background:var(--acento-claro);color:var(--acento-osc);width:36px;height:36px;border-radius:50%;font-size:1.2rem;cursor:pointer}
 #guardado{font-size:.78rem;color:var(--gris)}
 #guardado.mal{color:var(--rojo);font-weight:700}
-main{max-width:720px;margin:0 auto;padding:1rem}
+main{max-width:900px;margin:0 auto;padding:1rem}
 .cabecera{position:sticky;top:0;z-index:6;background:var(--sup);border-bottom:0}
 .cabecera header.top{position:static;border-bottom:0}
 .cabecera .badge{background:var(--rojo);color:#fff}
@@ -121,3 +121,8 @@ tr.hoy .estado{color:var(--amarillo);font-weight:700}
 .ajustes-grid{display:grid;grid-template-columns:1fr;gap:0 1rem;align-items:start}
 @media(min-width:600px){.ajustes-grid{grid-template-columns:1fr 1fr}}
 .ajustes-grid>div{min-width:0}
+
+.cuenta-cols{display:grid;grid-template-columns:1fr;gap:0 1rem;align-items:start}
+@media(min-width:700px){.cuenta-cols{grid-template-columns:1fr 1fr}}
+.cuenta-cols>div{min-width:0}
+.cliente-card .cc-top .mini{width:48px;height:48px}

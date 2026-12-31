@@ -135,8 +135,9 @@
     render(); window.scrollTo(0, 0);
   }
 
+  const detalleCobro = (r) => (r.vencido > 0 ? `<span style="color:var(--rojo)">Atrasado ${D(r.vencido)} · ${r.diasAtraso} ${r.diasAtraso === 1 ? 'día' : 'días'}</span>` : (r.activa && r.proxima ? `Próximo: ${L.fechaCorta(r.proxima.fecha)} · ${D(r.proxima.falta)}` : ''));
   function filaCuenta(c, cli, r, extra) {
-    const det = r.vencido > 0 ? `<span style="color:var(--rojo)">Atrasado ${D(r.vencido)} · ${r.diasAtraso} ${r.diasAtraso === 1 ? 'día' : 'días'}</span>` : (r.activa && r.proxima ? `Próximo: ${L.fechaCorta(r.proxima.fecha)} · ${D(r.proxima.falta)}` : '');
+    const det = detalleCobro(r);
     return `<div class="fila-item ${r.vencido > 0 ? 'atrasada' : ''}" data-acc="ver-cuenta" data-id="${esc(c.id)}">
       <div class="mini">${miniatura(c)}</div>
       <div class="cuerpo"><div class="t">${cli ? esc(cli.nombre) : esc(c.articulo)}</div>
@@ -161,15 +162,14 @@
     const q = V.buscar.trim().toLowerCase();
     const lista = S.clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q) || (c.telefono || '').includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     if (!lista.length) return `<p class="vacio-msg">${S.clientes.length ? 'No hay clientes con ese nombre.' : 'Todavía no tenés clientes. Tocá “+ Cliente”.'}</p>`;
-    return '<div class="clientes-grid">' + lista.map((c) => {
+    return lista.map((c) => {
       const rs = cuentasDe(c.id).map((x) => L.resumen(x, hoy()));
       const act = rs.filter((r) => r.activa), saldo = act.reduce((s, r) => s + r.saldo, 0), atras = rs.some((r) => r.estado === 'atrasada');
-      return `<div class="cliente-card${atras ? ' atrasada' : ''}" data-acc="ver-cliente" data-id="${esc(c.id)}">
-        <div class="cc-top"><span class="carpeta">📁</span>${atras ? '<span class="etiqueta rojo">Atrasada</span>' : ''}</div>
-        <div class="cc-nombre">${esc(c.nombre)}</div>
-        <div class="s">${act.length} ${act.length === 1 ? 'cuenta activa' : 'cuentas activas'}${rs.length > act.length ? ' · ' + (rs.length - act.length) + ' cerradas' : ''}</div>
-        <div class="cc-saldo"><small>Saldo</small><b>${D(saldo)}</b></div></div>`;
-    }).join('') + '</div>';
+      return `<div class="fila-item" data-acc="ver-cliente" data-id="${esc(c.id)}"><div class="mini carpeta">📁</div>
+        <div class="cuerpo"><div class="t">${esc(c.nombre)}${atras ? '<span class="etiqueta rojo">Atrasada</span>' : ''}</div>
+        <div class="s">${act.length} ${act.length === 1 ? 'cuenta activa' : 'cuentas activas'}${rs.length > act.length ? ' · ' + (rs.length - act.length) + ' cerradas' : ''}</div></div>
+        <div style="text-align:right"><small class="nota">Saldo</small><div><b>${D(saldo)}</b></div></div></div>`;
+    }).join('');
   }
   function vistaCliente(c) {
     const cs = cuentasDe(c.id).map((x) => ({ x, r: L.resumen(x, hoy()) })).sort((a, b) => (b.r.activa - a.r.activa) || (b.x.creada - a.x.creada));
@@ -178,14 +178,19 @@
       <div class="fila"><button class="btn chico sec" data-acc="editar-cliente">✏️ Editar</button>${wa ? `<a class="btn chico verde" href="https://wa.me/${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}</div></div>
       ${c.notas ? `<p class="nota" style="white-space:pre-wrap;margin-bottom:0">${esc(c.notas)}</p>` : ''}</div>
       <div class="fila entre" style="margin-bottom:.6rem"><h2 style="margin:0">Cuentas</h2><button class="btn" data-acc="nueva-cuenta">+ Nueva cuenta</button></div>`;
-    h += cs.length ? cs.map(({ x, r }) => filaCuenta(x, null, r, `<div>${etiquetaEstado(r)}</div>`)).join('') : '<p class="vacio-msg">Este cliente todavía no tiene cuentas.</p>';
+    h += cs.length ? '<div class="clientes-grid">' + cs.map(({ x, r }) => `<div class="cliente-card${r.vencido > 0 ? ' atrasada' : ''}" data-acc="ver-cuenta" data-id="${esc(x.id)}">
+        <div class="cc-top"><div class="mini">${miniatura(x)}</div>${etiquetaEstado(r)}</div>
+        <div class="cc-nombre">${esc(x.articulo)}</div>
+        <div class="s">${esc(L.descFrecuencia(x))}</div>
+        <div class="s">${detalleCobro(r)}</div>
+        <div class="cc-saldo"><small>Saldo</small><b>${D(r.saldo)}</b></div></div>`).join('') + '</div>' : '<p class="vacio-msg">Este cliente todavía no tiene cuentas.</p>';
     return h + `<p style="text-align:center;margin-top:1.5rem"><button class="btn chico rojo" data-acc="borrar-cliente">Eliminar cliente</button></p>`;
   }
   function vistaCuenta(c) {
     const cli = cliente(c.clienteId) || { nombre: '' }, r = L.resumen(c, hoy());
     const pct = r.total ? Math.min(100, Math.round((r.pagado / r.total) * 100)) : 0;
     const abonos = (c.abonos || []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nro - a.nro);
-    let h = '';
+    let h = '<div class="cuenta-cols"><div>';
     if (c.articulos.length === 1 && c.articulos[0].tieneImg) h += `<img class="foto-grande" data-img="${esc(c.articulos[0].id)}" src="${PIXEL}" alt="">`;
     else if (c.articulos.length > 1) h += `<div class="tarjeta"><h2>Artículos (${c.articulos.length})</h2>${c.articulos.map((a) => `<div class="fila" style="padding:.35rem 0;flex-wrap:nowrap"><div class="mini">${a.tieneImg ? `<img data-img="${esc(a.id)}" src="${PIXEL}" alt="">` : '📦'}</div><div style="flex:1;min-width:0"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? ' × ' + a.cantidad : ''}</div>${a.precio ? `<div class="nota">${D(a.precio)} c/u</div>` : ''}</div>`).join('')}</div>`;
     h += `<div class="tarjeta"><div class="fila entre"><h2 style="margin:0">${esc(c.articulo)}</h2>${etiquetaEstado(r)}</div>
@@ -196,11 +201,13 @@
       ${r.vencido > 0 ? `<p style="color:var(--rojo);font-weight:700;margin:.6rem 0 0">Atrasado: ${D(r.vencido)} (${r.diasAtraso} ${r.diasAtraso === 1 ? 'día' : 'días'})</p>` : ''}
       ${r.activa && r.proxima ? `<p style="margin:.4rem 0 0">Próximo pago: <b>${L.fechaCorta(r.proxima.fecha)}</b> · ${D(r.proxima.falta)}</p>` : ''}</div>`;
     h += `<div class="fila" style="margin-bottom:1rem">${r.saldo >= 0.005 ? '<button class="btn" data-acc="abonar" data-id="' + esc(c.id) + '">💵 Registrar abono</button>' : ''}<button class="btn sec" data-acc="estado-cuenta">📲 Estado de cuenta</button><button class="btn sec" data-acc="editar-cuenta">✏️ Editar</button></div>`;
+    h += '</div><div>'; // segunda columna: abonos y calendario
     h += `<div class="tarjeta"><h2>Abonos (${abonos.length})</h2>`;
     h += abonos.length ? `<table class="lista">${abonos.map((a) => `<tr><td>${L.fechaCorta(a.fecha)}<div class="nota">Recibo ${a.nro}${a.nota ? ' · ' + esc(a.nota) : ''}</div></td><td class="der"><b>${D(a.monto)}</b></td>
       <td class="der"><button class="btn chico sec" data-acc="comprobante" data-id="${esc(a.id)}" aria-label="Comprobante">🧾</button> <button class="btn chico sec" data-acc="editar-abono" data-id="${esc(a.id)}" aria-label="Editar abono">✏️</button></td></tr>`).join('')}</table>` : '<p class="nota">Todavía no hay abonos.</p>';
     h += `</div><div class="tarjeta"><h2>Calendario de pagos</h2><table class="lista">${r.cuotas.map((q) => `<tr class="${q.estado}"><td>${q.n}. ${L.fechaCorta(q.fecha)}</td><td class="der">${D(q.monto)}</td>
       <td class="der estado">${{ pagada: '✓ Pagada', vencida: q.parcial ? 'Falta ' + D(q.falta) : 'Atrasada', hoy: q.parcial ? 'Hoy · falta ' + D(q.falta) : 'Hoy', pendiente: q.parcial ? 'Falta ' + D(q.falta) : '' }[q.estado]}</td></tr>`).join('')}</table></div>`;
+    h += '</div></div>';
     h += `<div class="fila" style="justify-content:center"><button class="btn chico sec" data-acc="alternar-cuenta">${c.estado === 'cancelada' ? 'Reactivar' : 'Cancelar cuenta'}</button><button class="btn chico rojo" data-acc="borrar-cuenta">Eliminar</button></div>`;
     return h;
   }
