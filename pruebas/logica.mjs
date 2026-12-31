@@ -81,5 +81,18 @@ const est = L.textoEstado('X', doc.clientes[0], cu, '2027-01-03');
 t('estado lista abonos', est.includes('• 02/01/2027') && est.includes('• 03/01/2027'));
 t('enlace wa', L.enlaceWa('88881234', '506', 'hola mundo').startsWith('https://wa.me/50688881234?text=hola%20mundo'));
 t('fecha válida', L.esFecha('2027-02-28') && !L.esFecha('2027-02-30') && !L.esFecha('x'));
+// varios artículos
+const perf = [{ id: 'art-0000001', nombre: 'Perfume Dior', cantidad: 1, precio: 45000 }, { id: 'art-0000002', nombre: 'Perfume Chanel', cantidad: 2, precio: 0 }];
+eq('título de 2 artículos', L.tituloArticulos(perf), 'Perfume Dior, Perfume Chanel ×2');
+eq('título de 5 artículos', L.tituloArticulos([1, 2, 3, 4, 5].map((n) => ({ nombre: 'P' + n, cantidad: 1 }))), 'P1, P2 y 3 más');
+const vieja = L.normalizarCuenta({ id: 'cuenta-000001', articulo: 'Olla', tieneImg: true });
+eq('cuenta vieja → un artículo con el id de la cuenta', [vieja.articulos.length, vieja.articulos[0].id, vieja.articulos[0].tieneImg, vieja.articulo], [1, 'cuenta-000001', true, 'Olla']);
+const nueva = L.normalizarCuenta({ id: 'c', articulos: [{ id: 'a1', nombre: ' X ', cantidad: '3', precio: '-5' }, { id: 'a2', nombre: 'Y', cantidad: 0, tieneImg: 1 }] });
+eq('normaliza cantidad, precio y foto', [nueva.articulos[0].cantidad, nueva.articulos[0].precio, nueva.articulos[1].cantidad, nueva.tieneImg], [3, 0, 1, true]);
+const cm = { ...doc.cuentas[0], articulos: perf, articulo: L.tituloArticulos(perf), abonos: [{ nro: 1, fecha: '2027-01-02', monto: 20000 }] };
+const tm = L.textoComprobante('T', doc.clientes[0], cm, cm.abonos[0], '2027-01-02');
+t('comprobante lista los artículos', tm.includes('Artículos:') && tm.includes('• Perfume Dior') && tm.includes('• 2 × Perfume Chanel'));
+t('estado de cuenta lista los artículos', L.textoEstado('T', doc.clientes[0], cm, '2027-01-02').includes('• 2 × Perfume Chanel'));
+t('un solo artículo sigue en una línea', L.textoComprobante('T', doc.clientes[0], L.normalizarCuenta({ ...doc.cuentas[0] }), cu.abonos[0], '2027-01-02').includes('Artículo: Olla'));
 console.log(`logica: ${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

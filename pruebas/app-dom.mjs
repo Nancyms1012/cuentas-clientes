@@ -62,7 +62,7 @@ ok(await esperar(() => $('#guardado').textContent.includes('Guardado')), 'guarda
 // ---- cuenta
 click($('[data-acc=nueva-cuenta]'));
 let fc = $('.fondo-modal');
-poner('#c-art', 'Olla de presión <b>', fc); poner('#c-total', '100000', fc); poner('#c-n', '4', fc);
+poner('.a-nom', 'Olla de presión <b>', fc); poner('#c-total', '100000', fc); poner('#c-n', '4', fc);
 ok($('#c-cuota', fc).value === '25000', 'pagos → monto de cada pago (₡25000)');
 ok($('#c-calc', fc).textContent.includes('4 pagos') && $('#c-calc', fc).textContent.includes('25'), 'resumen de la cuenta: ' + $('#c-calc', fc).textContent);
 poner('#c-cuota', '30000', fc); ok($('#c-n', fc).value === '4' && $('#c-calc', fc).textContent.includes('el último'), 'monto de pago → cantidad de pagos, con último pago distinto');
@@ -72,7 +72,7 @@ const primerSugerido = $('#c-primer', fc).value;
 ok(/^\d{4}-\d{2}-\d{2}$/.test(primerSugerido) && primerSugerido > hoy(), 'primer pago sugerido hacia adelante');
 poner('#c-primer', (() => { const d = new Date(); d.setDate(d.getDate() - 40); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(), fc);
 poner('#c-frec', 'semanal', fc);
-click($('#c-buscar', fc)); ok(await esperar(() => $('.toast')), 'sin Pexels: avisa que la búsqueda no está activada');
+click($('.a-buscar', fc)); ok(await esperar(() => $('.toast')), 'sin Pexels: avisa que la búsqueda no está activada');
 enviar($('form', fc));
 ok(await esperar(() => $('#titulo').textContent.startsWith('Olla')), 'crea la cuenta y la abre');
 ok($('#contenido').textContent.includes('Olla de presión <b>') && !$('#contenido b', $('#contenido')) || !$('#contenido').innerHTML.includes('<b>Olla'), 'el nombre del artículo se escapa');
@@ -113,6 +113,32 @@ click($('[data-acc=estado-cuenta]')); ok($('.fondo-modal pre').textContent.inclu
   const t = textos.join('|');
   ok(t.includes('Tienda Laura') && t.includes('Ana Pérez') && t.includes('Olla de presión') && t.includes('ABONO RECIBIDO') && t.includes('SALDO PENDIENTE') && t.includes('Próximo pago') && t.includes('Recibo N° 1'), 'el comprobante en imagen trae los datos: ' + t.slice(0, 200)); }
 
+// ---- cuenta con dos perfumes
+click($('#nav [data-vista=clientes]')); click($('[data-acc=ver-cliente]'));
+click($('[data-acc=nueva-cuenta]')); let fp = $('.fondo-modal');
+poner('.a-nom', 'Perfume Dior', fp); poner('.a-precio', '45000', fp);
+click($('#c-mas', fp)); ok($$('.art', fp).length === 2, 'agregar otro artículo');
+const filas = $$('.art', fp);
+poner('.a-nom', 'Perfume Chanel', filas[1]); poner('.a-cant', '2', filas[1]); poner('.a-precio', '30000', filas[1]);
+ok($('#c-total', fp).value === '105000' && $('#c-suma', fp).textContent.includes('105'), 'el total se suma solo (45.000 + 2 × 30.000)');
+poner('#c-total', '100000', fp); poner('.a-precio', '31000', $$('.art', fp)[1]); ok($('#c-total', fp).value === '100000', 'si la vendedora cambió el total a mano, no se pisa');
+poner('#c-n', '4', fp); poner('#c-primer', '2030-01-10', fp);
+enviar($('form', fp));
+ok(await esperar(() => $('#titulo').textContent === 'Perfume Dior, Perfume Chanel ×2'), 'la cuenta muestra los dos artículos en el título');
+ok($('#contenido').textContent.includes('Artículos (2)') && $('#contenido').textContent.includes('Perfume Chanel'), 'lista de artículos en la cuenta');
+click($('[data-acc=abonar]')); let fq = $('.fondo-modal'); poner('#b-monto', '25000', fq); enviar($('form', fq));
+ok(await esperar(() => $('.fondo-modal pre')), 'comprobante de cuenta con dos artículos');
+ok($('.fondo-modal pre').textContent.includes('Artículos:') && $('.fondo-modal pre').textContent.includes('• 2 × Perfume Chanel'), 'el comprobante lista los dos perfumes');
+click($('.fondo-modal [data-cerrar]'));
+click($('[data-acc=editar-cuenta]')); fp = $('.fondo-modal');
+ok($$('.a-nom', fp).map((x) => x.value).join() === 'Perfume Dior,Perfume Chanel', 'editar muestra los dos artículos');
+click($$('.a-del', fp)[1]); ok($$('.art', fp).length === 1 && !$('.a-del', fp), 'quitar un artículo (el último ya no se puede quitar)');
+enviar($('form', fp));
+ok(await esperar(() => $('#titulo').textContent === 'Perfume Dior'), 'queda un solo artículo');
+click($('#btn-atras')); click($('[data-acc=alternar-cuenta]') || $('[data-acc=ver-cuenta]'));
+await esperar(() => $('#guardado').textContent.includes('Guardado'));
+w.__app.S.cuentas = w.__app.S.cuentas.filter((c) => c.articulo !== 'Perfume Dior'); w.__app.ir('hoy');
+await new Promise((r) => setTimeout(r, 50));
 // ---- Hoy
 click($('#nav [data-vista=hoy]'));
 ok($$('.fila-item.atrasada').length === 1 && $('.resumen').textContent.includes('Atrasado'), 'Hoy lista la cuenta atrasada');

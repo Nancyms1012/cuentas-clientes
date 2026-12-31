@@ -54,18 +54,18 @@ click($('#nav [data-vista=clientes]')); click($('[data-acc=nuevo-cliente]'));
 poner('#k-nombre', 'Ana', $('.fondo-modal')); enviar($('.fondo-modal form'));
 await esperar(() => $('#titulo').textContent === 'Ana');
 click($('[data-acc=nueva-cuenta]')); let f = $('.fondo-modal');
-poner('#c-art', 'Olla de presión', f);   // al terminar de escribir busca fotos solo
-ok(await esperar(() => $$('#c-tira button', f).length === 3), 'sugiere 3 fotos al escribir el artículo');
-ok(busquedas.length === 1 && busquedas[0].toLowerCase().includes('olla de presión'), 'buscó con el nombre del artículo');
-click($$('#c-tira button', f)[1]);
-ok(await esperar(() => $('#c-prev img', f) && $('#c-prev img', f).src.includes('FOTO')), 'elegir una sugerencia la baja, la achica y la muestra');
-ok($('#c-sug', f).classList.contains('oculto') && !$('#c-quitar', f).classList.contains('oculto'), 'se oculta la tira y aparece Quitar');
-poner('#c-art', 'Olla grande', f); ok(busquedas.length === 1, 'si ya hay foto no vuelve a buscar sola');
+poner('.a-nom', 'Perfume Dior', f);   // al terminar de escribir busca fotos solo
+ok(await esperar(() => $$('.sugerencias button', f).length === 3), 'sugiere 3 fotos al escribir el artículo');
+ok(busquedas.length === 1 && busquedas[0].toLowerCase().includes('perfume dior'), 'buscó con el nombre del artículo');
+click($$('.sugerencias button', f)[1]);
+ok(await esperar(() => $('[data-prev] img', f) && $('[data-prev] img', f).src.includes('FOTO')), 'elegir una sugerencia la baja, la achica y la muestra');
+ok($('.a-sug', f).classList.contains('oculto') && !$('.a-quitar', f).classList.contains('oculto'), 'se oculta la tira y aparece Quitar');
+poner('.a-nom', 'Perfume Chanel', f); ok(busquedas.length === 1, 'si ya hay foto no vuelve a buscar sola');
 poner('#c-total', '60000', f); poner('#c-n', '3', f);
 enviar($('form', f));
-ok(await esperar(() => $('#titulo').textContent === 'Olla grande'), 'cuenta creada');
+ok(await esperar(() => $('#titulo').textContent === 'Perfume Chanel'), 'cuenta creada');
 ok(await esperar(() => $('#guardado').textContent.includes('Guardado')), 'guardada');
-const id = w.__app.S.cuentas[0].id;
+const id = w.__app.S.cuentas[0].articulos[0].id;
 ok(await esperar(() => store.has(`u:${w.__app.S.cuenta.uid}:img:${id}`)), 'la foto se guardó en el servidor');
 ok(w.__app.S.cuentas[0].tieneImg === true, 'cuenta marcada con foto');
 ok(await esperar(() => $('img.foto-grande') && $('img.foto-grande').src.includes('FOTO')), 'la foto grande se ve en la cuenta');
@@ -75,17 +75,17 @@ const r = await (await llamar('GET', `/api/img/${id}`, null, ses())).json(); ok(
 // subir una foto propia
 click($('[data-acc=editar-cuenta]')); f = $('.fondo-modal');
 const arch = { name: 'x.jpg' };
-Object.defineProperty($('#c-file', f), 'files', { value: [arch], configurable: true }); $('#c-file', f).dispatchEvent(new w.Event('change', { bubbles: true }));
-ok(await esperar(() => $('#c-prev img', f) && $('#c-prev img', f).src.includes('FOTO') && !$('#c-prev img', f).src.endsWith('FOTO1')), 'subir foto propia la reemplaza');
+Object.defineProperty($('.a-file', f), 'files', { value: [arch], configurable: true }); $('.a-file', f).dispatchEvent(new w.Event('change', { bubbles: true }));
+ok(await esperar(() => $('[data-prev] img', f) && $('[data-prev] img', f).src.includes('FOTO') && !$('[data-prev] img', f).src.endsWith('FOTO1')), 'subir foto propia la reemplaza');
 enviar($('form', f));
 ok(await esperar(() => store.get(`u:${w.__app.S.cuenta.uid}:img:${id}`) && store.get(`u:${w.__app.S.cuenta.uid}:img:${id}`) !== r.data), 'la foto nueva reemplaza a la vieja en el servidor');
 // quitar
-click($('[data-acc=editar-cuenta]')); f = $('.fondo-modal'); click($('#c-quitar', f)); enviar($('form', f));
+click($('[data-acc=editar-cuenta]')); f = $('.fondo-modal'); click($('.a-quitar', f)); enviar($('form', f));
 ok(await esperar(() => !store.has(`u:${w.__app.S.cuenta.uid}:img:${id}`)), 'quitar la foto la borra del servidor');
 ok(w.__app.S.cuentas[0].tieneImg === false && !$('img.foto-grande'), 'cuenta sin foto');
 // búsqueda manual con botón
-click($('[data-acc=editar-cuenta]')); f = $('.fondo-modal'); click($('#c-buscar', f));
-ok(await esperar(() => $$('#c-tira button', f).length === 3), 'botón Buscar imagen muestra sugerencias'); 
+click($('[data-acc=editar-cuenta]')); f = $('.fondo-modal'); click($('.a-buscar', f));
+ok(await esperar(() => $$('.sugerencias button', f).length === 3), 'botón Buscar imagen muestra sugerencias'); 
 // borrar cuenta borra su foto
 click($('.fondo-modal [data-cerrar]'));
 console.log(`fotos-dom: ${buenas} bien, ${fallas} mal`);

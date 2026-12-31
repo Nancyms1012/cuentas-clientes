@@ -2,12 +2,12 @@
 // Binding KV: CUENTAS_KV · Secreto: CLAVE_EDICION (clave de la administradora)
 // Opcionales: RESEND_API_KEY (correos), CORREO_REMITENTE, PIXABAY_API_KEY o PEXELS_API_KEY (buscar fotos de artículos).
 //
-// Datos de cada vendedora bajo el prefijo  u:<uid>:  →  datos (clientes, cuentas y abonos), img:<id de cuenta>, rec:d:<fecha>
+// Datos de cada vendedora bajo el prefijo  u:<uid>:  →  datos (clientes, cuentas y abonos), img:<id del artículo>, rec:d:<fecha>
 // Índices globales: user:<uid>, email:<correo>, ses:<token>, inv:<código>, reset:<token>, intentos:<x>, origen
 //
 // Sin sesión: POST /api/auth/registro | login | olvido | restablecer
 // Con sesión (Authorization: Bearer <sesión>): POST /api/auth/salir, GET /api/cuenta, POST /api/cuenta/correo | clave |
-//   recordatorio-prueba, GET|PUT /api/datos, GET|PUT|DELETE /api/img/:idCuenta, GET /api/imagenes?q=, POST /api/imagen-remota
+//   recordatorio-prueba, GET|PUT /api/datos, GET|PUT|DELETE /api/img/:idArticulo, GET /api/imagenes?q=, POST /api/imagen-remota
 // Administradora (x-clave: CLAVE_EDICION): /api/admin/...
 import Logica from '../../public/logica.js';
 
@@ -17,7 +17,7 @@ const RE_EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SESION_DIAS = 60;
 const PBKDF2_ITER = 100000; // máximo que permite Workers
-const MAX_CLIENTES = 1000, MAX_CUENTAS = 3000, MAX_ABONOS = 600;
+const MAX_CLIENTES = 1000, MAX_CUENTAS = 3000, MAX_ABONOS = 600, MAX_ARTICULOS = 20;
 const MAX_IMG_CHARS = 200000; // ~150 KB en base64
 const MAX_DATOS_CHARS = 4000000;
 
@@ -150,7 +150,7 @@ function limpiarDatos(body) {
     ids.add(x.id);
     clientes.push({ id: x.id, nombre: limpiarTexto(x.nombre, 80).trim() || 'Sin nombre', telefono: limpiarTexto(x.telefono, 30), notas: limpiarTexto(x.notas, 500), creado: +x.creado || 0 });
   }
-  const cuentas = [], idsC = new Set();
+  const cuentas = [], idsC = new Set(), idsArt = new Set();
   for (const x of body.cuentas) {
     if (!x || !RE_ID.test(x.id || '') || idsC.has(x.id) || !ids.has(x.clienteId)) return { error: 'Una cuenta tiene datos inválidos. Recargá la página.' };
     idsC.add(x.id);
@@ -158,6 +158,18 @@ function limpiarDatos(body) {
     if (!total || !cuota) return { error: 'Una cuenta tiene un monto inválido.' };
     if (!['semanal', 'quincenal', 'mensual'].includes(x.frecuencia) || !Logica.esFecha(x.primerPago)) return { error: 'Una cuenta tiene frecuencia o fecha inválida.' };
     if (!Array.isArray(x.abonos) || x.abonos.length > MAX_ABONOS) return { error: 'Una cuenta tiene demasiados abonos.' };
+    // artículos (una cuenta de versiones viejas trae un solo artículo en texto)
+    const legado = !Array.isArray(x.articulos) || !x.articulos.length;
+    const arts = legado ? [{ id: x.id, nombre: x.articulo, cantidad: 1, precio: 0, tieneImg: x.tieneImg }] : x.articulos;
+    if (arts.length > MAX_ARTICULOS) return { error: `Máximo ${MAX_ARTICULOS} artículos por cuenta.` };
+    const articulos = [];
+    for (const a of arts) {
+      if (!a || !RE_ID.test(a.id || '') || idsArt.has(a.id)) return { error: 'Un artículo tiene un identificador inválido. Recargá la página.' };
+      idsArt.add(a.id);
+      const precio = num(a.precio || 0, 1e9);
+      if (precio == null) return { error: 'Un artículo tiene un precio inválido.' };
+      articulos.push({ id: a.id, nombre: limpiarTexto(a.nombre, 120).trim() || 'Artículo', cantidad: Math.max(1, Math.min(999, parseInt(a.cantidad, 10) || 1)), precio, tieneImg: !!a.tieneImg });
+    }
     const abIds = new Set(), abonos = [];
     for (const a of x.abonos) {
       const monto = num(a && a.monto, 1e9);
@@ -165,11 +177,13 @@ function limpiarDatos(body) {
       abIds.add(a.id);
       abonos.push({ id: a.id, nro: Math.max(1, Math.min(1e6, a.nro | 0)), fecha: a.fecha, monto, nota: limpiarTexto(a.nota, 200) });
     }
-    cuentas.push({
-      id: x.id, clienteId: x.clienteId, articulo: limpiarTexto(x.articulo, 120).trim() || 'Artículo',
-      detalle: limpiarTexto(x.detalle, 500), frecuencia: x.frecuencia, primerPago: x.primerPago, total, cuota,
-      estado: x.estado === 'cancelada' ? 'cancelada' : 'activa', tieneImg: !!x.tieneImg, creada: +x.creada || 0, abonos,
-    });
+    const cuenta = {
+      id: x.id, clienteId: x.clienteId, articulos, detalle: limpiarTexto(x.detalle, 500), frecuencia: x.frecuencia, primerPago: x.primerPago, total, cuota,
+      estado: x.estado === 'cancelada' ? 'cancelada' : 'activa', creada: +x.creada || 0, abonos,
+    };
+    Logica.normalizarCuenta(cuenta); // calcula articulo (título) y tieneImg
+    cuenta.articulo = limpiarTexto(cuenta.articulo, 160);
+    cuentas.push(cuenta);
   }
   return { datos: { config, clientes, cuentas } };
 }
@@ -395,8 +409,8 @@ export async function onRequest({ request, env, params }) {
         if (texto.length > MAX_DATOS_CHARS) return J({ error: 'Demasiados datos.' }, 413);
         await escribirConReintento(kv, 'datos', texto);
         // Las fotos de cuentas que ya no existen se borran
-        const vivas = new Set(nuevo.cuentas.map((c) => c.id));
-        for (const c of actual ? actual.cuentas || [] : []) if (!vivas.has(c.id)) { try { await kv.delete('img:' + c.id); } catch (e) { /* ya borrada */ } }
+        const vivas = new Set(nuevo.cuentas.flatMap((c) => c.articulos.map((a) => a.id)));
+        for (const c of actual ? actual.cuentas || [] : []) for (const a of c.articulos || [{ id: c.id }]) if (!vivas.has(a.id)) { try { await kv.delete('img:' + a.id); } catch (e) { /* ya borrada */ } }
         return J({ ok: true, rev: nuevo.rev });
       }
     }
@@ -411,7 +425,7 @@ export async function onRequest({ request, env, params }) {
         const d = body && body.data;
         if (typeof d !== 'string' || !d.startsWith('data:image/jpeg;base64,') || d.length > MAX_IMG_CHARS) return J({ error: 'La foto no es válida o es muy pesada.' }, 400);
         const datos = await leerDatos(kv);
-        if (!datos || !(datos.cuentas || []).some((c) => c.id === a)) return J({ error: 'Esa cuenta no existe. Guardala primero.' }, 404);
+        if (!datos || !(datos.cuentas || []).some((c) => (c.articulos || [{ id: c.id }]).some((x) => x.id === a))) return J({ error: 'Ese artículo no existe. Guardá la cuenta primero.' }, 404);
         await escribirConReintento(kv, 'img:' + a, d);
         return J({ ok: true });
       }

@@ -95,6 +95,25 @@
     return { lista, atrasado, hoy: hoyMonto, total: r2(atrasado + hoyMonto) };
   }
 
+  /* Artículos de una cuenta: [{id, nombre, cantidad, precio (c/u, 0 = sin precio), tieneImg}]. Las cuentas viejas (un solo
+     artículo en texto) se convierten en una lista de un artículo cuyo id es el de la cuenta, así su foto sigue siendo la misma. */
+  function tituloArticulos(arts) {
+    const n = arts.map((a) => (String(a.nombre || '').trim() || 'Artículo') + (a.cantidad > 1 ? ` ×${a.cantidad}` : ''));
+    return n.length <= 3 ? n.join(', ') : n.slice(0, 2).join(', ') + ` y ${n.length - 2} más`;
+  }
+  function normalizarCuenta(c) {
+    let arts = Array.isArray(c.articulos) ? c.articulos.filter((a) => a && typeof a === 'object') : [];
+    if (!arts.length) arts = [{ id: c.id, nombre: c.articulo || 'Artículo', cantidad: 1, precio: 0, tieneImg: !!c.tieneImg }];
+    c.articulos = arts.map((a) => ({ id: a.id, nombre: String(a.nombre == null ? '' : a.nombre), cantidad: Math.max(1, Math.min(999, parseInt(a.cantidad, 10) || 1)), precio: r2(a.precio) > 0 ? r2(a.precio) : 0, tieneImg: !!a.tieneImg }));
+    c.articulo = tituloArticulos(c.articulos);
+    c.tieneImg = c.articulos.some((a) => a.tieneImg);
+    return c;
+  }
+  function lineasArticulos(c) {
+    const arts = c.articulos || [];
+    if (arts.length > 1) return ['Artículos:'].concat(arts.map((a) => `• ${a.cantidad > 1 ? a.cantidad + ' × ' : ''}${a.nombre}`));
+    return [`Artículo: ${c.articulo}`];
+  }
   function dinero(n) { return '₡' + r2(n).toLocaleString('es-CR', { maximumFractionDigits: 2 }); }
   function fechaCorta(f) { if (!esFecha(f)) return ''; const p = partes(f); return `${String(p.d).padStart(2, '0')}/${String(p.m).padStart(2, '0')}/${p.y}`; }
 
@@ -115,7 +134,7 @@
     const L = [`*COMPROBANTE DE ABONO* ✅`, negocio ? `_${negocio}_` : '', ''];
     L.push(`Recibo N° ${abono.nro || ''}`.trim());
     L.push(`Cliente: ${cliente.nombre}`);
-    L.push(`Artículo: ${cuenta.articulo}`);
+    L.push(...lineasArticulos(cuenta));
     L.push(`Fecha del abono: ${fechaCorta(abono.fecha)}`);
     L.push(`*Abono recibido: ${dinero(abono.monto)}*`, '');
     L.push(`Total de la cuenta: ${dinero(r.total)}`);
@@ -129,7 +148,7 @@
   function textoEstado(negocio, cliente, cuenta, hoy) {
     const r = resumen(cuenta, hoy);
     const L = [`*ESTADO DE CUENTA*`, negocio ? `_${negocio}_` : '', ''];
-    L.push(`Cliente: ${cliente.nombre}`, `Artículo: ${cuenta.articulo}`, `Pago ${(FRECUENCIAS[cuenta.frecuencia] || '').toLowerCase()} de ${dinero(cuenta.cuota)}`, '');
+    L.push(`Cliente: ${cliente.nombre}`, ...lineasArticulos(cuenta), `Pago ${(FRECUENCIAS[cuenta.frecuencia] || '').toLowerCase()} de ${dinero(cuenta.cuota)}`, '');
     const ab = (cuenta.abonos || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.nro || 0) - (b.nro || 0));
     if (ab.length) { L.push('*Abonos:*'); ab.forEach((a) => L.push(`• ${fechaCorta(a.fecha)}  ${dinero(a.monto)}`)); L.push(''); }
     else L.push('Todavía no hay abonos.', '');
@@ -139,5 +158,5 @@
     return L.join('\n');
   }
 
-  return { FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
+  return { tituloArticulos, normalizarCuenta, lineasArticulos, FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
 });

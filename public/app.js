@@ -70,13 +70,15 @@
   }
   function pintarImgs(raiz) {
     $$('img[data-img]', raiz).forEach(async (el) => {
-      const c = S.cuentas.find((x) => x.id === el.dataset.img);
-      if (!c || !c.tieneImg) return;
-      const d = await cargarImg(c.id);
+      const a = articuloPorId(el.dataset.img);
+      if (!a || !a.tieneImg) return;
+      const d = await cargarImg(a.id);
       if (d && el.isConnected) el.src = d;
     });
   }
-  const miniatura = (c) => (c.tieneImg ? `<img data-img="${esc(c.id)}" src="${PIXEL}" alt="">` : '📦');
+  const articuloPorId = (id) => { for (const c of S.cuentas) { const a = c.articulos.find((x) => x.id === id); if (a) return a; } return null; };
+  const fotoDe = (c) => c.articulos.find((a) => a.tieneImg);
+  const miniatura = (c) => { const a = fotoDe(c); return a ? `<img data-img="${esc(a.id)}" src="${PIXEL}" alt="">` : '📦'; };
   function reducirImagen(blob, max) {
     max = max || 480;
     return new Promise((ok, mal) => {
@@ -178,7 +180,9 @@
     const cli = cliente(c.clienteId) || { nombre: '' }, r = L.resumen(c, hoy());
     const pct = r.total ? Math.min(100, Math.round((r.pagado / r.total) * 100)) : 0;
     const abonos = (c.abonos || []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nro - a.nro);
-    let h = c.tieneImg ? `<img class="foto-grande" data-img="${esc(c.id)}" src="${PIXEL}" alt="">` : '';
+    let h = '';
+    if (c.articulos.length === 1 && c.articulos[0].tieneImg) h += `<img class="foto-grande" data-img="${esc(c.articulos[0].id)}" src="${PIXEL}" alt="">`;
+    else if (c.articulos.length > 1) h += `<div class="tarjeta"><h2>Artículos (${c.articulos.length})</h2>${c.articulos.map((a) => `<div class="fila" style="padding:.35rem 0;flex-wrap:nowrap"><div class="mini">${a.tieneImg ? `<img data-img="${esc(a.id)}" src="${PIXEL}" alt="">` : '📦'}</div><div style="flex:1;min-width:0"><b>${esc(a.nombre)}</b>${a.cantidad > 1 ? ' × ' + a.cantidad : ''}</div>${a.precio ? `<div class="nota">${D(a.precio)} c/u</div>` : ''}</div>`).join('')}</div>`;
     h += `<div class="tarjeta"><div class="fila entre"><h2 style="margin:0">${esc(c.articulo)}</h2>${etiquetaEstado(r)}</div>
       <p class="nota" style="margin:.2rem 0"><a href="#" data-acc="ver-cliente" data-id="${esc(c.clienteId)}">📁 ${esc(cli.nombre)}</a> · ${FREC[c.frecuencia]} de ${D(c.cuota)}</p>
       ${c.detalle ? `<p class="nota" style="white-space:pre-wrap">${esc(c.detalle)}</p>` : ''}
@@ -249,31 +253,107 @@
   function formCuenta(clienteId, cuentaId) {
     const c = cuentaId ? cuenta(cuentaId) : null;
     const frec0 = c ? c.frecuencia : 'semanal';
-    let imgNueva = null, quitar = false, ultimo = 'n', primerTocado = !!c;
+    const nuevaArt = () => ({ id: nuevoId(), nombre: '', cantidad: 1, precio: 0, tieneImg: false, img: null, quitar: false });
+    const arts = c ? c.articulos.map((a) => Object.assign({}, a, { img: null, quitar: false })) : [nuevaArt()];
+    const sugs = {};
+    let ultimo = 'n', primerTocado = !!c, totalTocado = !!c;
     const f = modal(`<h2>${c ? 'Editar cuenta' : 'Nueva cuenta'}</h2><form>
-      <label>Artículo</label><input type="text" id="c-art" maxlength="120" required placeholder="Ej: Olla de presión" value="${esc(c ? c.articulo : '')}">
-      <div class="foto-prev"><div class="mini" id="c-prev">${c && c.tieneImg ? miniatura(c) : '📦'}</div>
-        <div class="fila"><button type="button" class="btn chico sec" id="c-subir">📷 Foto</button><button type="button" class="btn chico sec" id="c-buscar">🔎 Buscar imagen</button><button type="button" class="btn chico rojo oculto" id="c-quitar">Quitar</button></div>
-        <input type="file" id="c-file" accept="image/*" class="oculto"></div>
-      <div id="c-sug" class="oculto"><div class="sugerencias" id="c-tira"></div><p class="nota">Tocá una foto para usarla. Fotos de <span id="c-fuente">internet</span>.</p></div>
-      <label>Detalle (opcional)</label><textarea id="c-det" maxlength="500" placeholder="Color, talla, modelo…">${esc(c ? c.detalle : '')}</textarea>
+      <div id="c-arts"></div>
+      <button type="button" class="btn chico sec" id="c-mas">+ Agregar otro artículo</button>
+      <label>Detalle de la cuenta (opcional)</label><textarea id="c-det" maxlength="500" placeholder="Color, talla, modelo…">${esc(c ? c.detalle : '')}</textarea>
       <div class="dos"><div><label>Monto total (₡)</label><input type="number" id="c-total" inputmode="decimal" min="1" step="any" required value="${c ? c.total : ''}"></div>
       <div><label>Forma de pago</label><select id="c-frec">${Object.keys(FREC).map((k) => `<option value="${k}"${k === frec0 ? ' selected' : ''}>${FREC[k]}</option>`).join('')}</select></div></div>
+      <p class="nota" id="c-suma"></p>
       <label>Fecha del primer pago</label><input type="date" id="c-primer" required value="${c ? c.primerPago : L.fechaPago(hoy(), frec0, 1)}">
       <div class="dos"><div><label>Cantidad de pagos</label><input type="number" id="c-n" inputmode="numeric" min="1" max="${L.MAX_PAGOS}" value="${c ? L.numPagos(c.total, c.cuota) : ''}"></div>
       <div><label>Monto de cada pago (₡)</label><input type="number" id="c-cuota" inputmode="decimal" min="1" step="any" value="${c ? c.cuota : ''}"></div></div>
       <p class="nota" id="c-calc"></p><p class="error"></p>
       <div class="fila"><button class="btn" type="submit">Guardar</button><button class="btn sec" type="button" data-cerrar>Cancelar</button></div></form>`);
-    const q = (s) => $(s, f);
-    const hayFoto = () => imgNueva || (c && c.tieneImg && !quitar);
-    function prev() {
-      const p = q('#c-prev');
-      if (imgNueva) p.innerHTML = `<img src="${imgNueva}" alt="">`;
-      else if (c && c.tieneImg && !quitar) { p.innerHTML = miniatura(c); pintarImgs(p); }
-      else p.textContent = '📦';
-      q('#c-quitar').classList.toggle('oculto', !hayFoto());
+    const q = (sel) => $(sel, f);
+    const lista = q('#c-arts');
+    const hayFoto = (a) => a.img || (a.tieneImg && !a.quitar);
+
+    /* --- artículos --- */
+    function filaHtml(a, i) {
+      return `<div class="art tarjeta" data-i="${i}" style="padding:.7rem">
+        <div class="fila" style="flex-wrap:nowrap"><div class="mini" data-prev></div>
+          <input type="text" class="a-nom" maxlength="120" placeholder="Artículo, ej: Perfume Dior" value="${esc(a.nombre)}" style="flex:1" aria-label="Artículo ${i + 1}">
+          ${arts.length > 1 ? '<button type="button" class="btn chico rojo a-del" aria-label="Quitar este artículo">✕</button>' : ''}</div>
+        <div class="dos"><div><label>Cantidad</label><input type="number" class="a-cant" inputmode="numeric" min="1" max="999" value="${a.cantidad}"></div>
+        <div><label>Precio c/u (opcional)</label><input type="number" class="a-precio" inputmode="decimal" min="0" step="any" value="${a.precio || ''}"></div></div>
+        <div class="fila" style="margin-top:.5rem"><button type="button" class="btn chico sec a-subir">📷 Foto</button><button type="button" class="btn chico sec a-buscar">🔎 Buscar imagen</button><button type="button" class="btn chico rojo a-quitar">Quitar foto</button></div>
+        <input type="file" class="a-file oculto" accept="image/*">
+        <div class="a-sug oculto"><div class="sugerencias"></div><p class="nota">Tocá una foto para usarla. Fotos de <span class="a-fuente">internet</span>.</p></div></div>`;
     }
-    prev();
+    function prevFila(i) {
+      const fila = $$('.art', lista)[i], a = arts[i], p = $('[data-prev]', fila);
+      if (a.img) p.innerHTML = `<img src="${a.img}" alt="">`;
+      else if (a.tieneImg && !a.quitar) { p.innerHTML = `<img data-img="${esc(a.id)}" src="${PIXEL}" alt="">`; pintarImgs(p); }
+      else p.textContent = '📦';
+      $('.a-quitar', fila).classList.toggle('oculto', !hayFoto(a));
+    }
+    function dibujarArts() { lista.innerHTML = arts.map(filaHtml).join(''); arts.forEach((a, i) => prevFila(i)); }
+    function sumaPrecios() { return arts.reduce((t, a) => t + (a.precio > 0 ? a.precio * a.cantidad : 0), 0); }
+    function actualizarSuma() {
+      const t = Math.round(sumaPrecios() * 100) / 100;
+      q('#c-suma').textContent = t > 0 ? `Suma de los artículos con precio: ${D(t)}` : '';
+      if (t > 0 && !totalTocado) { q('#c-total').value = t; recalcular(); }
+    }
+    async function buscar(i, auto) {
+      const a = arts[i], fila = $$('.art', lista)[i], texto = a.nombre.trim();
+      if (!S.imagenesActivas) { if (!auto) aviso('La búsqueda de fotos todavía no está activada. Podés subir una foto con 📷.', true); return; }
+      if (texto.length < 3) { if (!auto) aviso('Escribí primero el nombre del artículo.', true); return; }
+      try {
+        const r = await api('GET', 'imagenes?q=' + encodeURIComponent(texto));
+        const caja = $('.a-sug', fila);
+        if (!r.fotos.length) { caja.classList.add('oculto'); if (!auto) aviso('No encontré fotos para “' + texto + '”. Probá con otra palabra o subí una foto.'); return; }
+        sugs[a.id] = r.fotos;
+        $('.sugerencias', caja).innerHTML = r.fotos.map((p, k) => `<button type="button" data-k="${k}"><img src="${esc(p.thumb)}" alt="Sugerencia ${k + 1}"></button>`).join('');
+        $('.a-fuente', caja).textContent = r.fuente || 'internet';
+        caja.classList.remove('oculto');
+      } catch (e) { if (!auto) aviso(e.message, true); }
+    }
+    async function elegirSugerencia(i, k) {
+      const a = arts[i], fila = $$('.art', lista)[i];
+      try {
+        const resp = await fetch('/api/imagen-remota', { method: 'POST', headers: { authorization: 'Bearer ' + S.sesion, 'content-type': 'application/json' }, body: JSON.stringify({ url: sugs[a.id][k].url }) });
+        if (!resp.ok) throw new Error('No se pudo bajar la foto.');
+        a.img = await reducirImagen(await resp.blob()); a.quitar = false; prevFila(i); $('.a-sug', fila).classList.add('oculto');
+      } catch (err) { errorEn(f, err.message); }
+    }
+    lista.addEventListener('input', (e) => {
+      const fila = e.target.closest('.art'); if (!fila) return;
+      const a = arts[+fila.dataset.i];
+      if (e.target.classList.contains('a-nom')) a.nombre = e.target.value;
+      else if (e.target.classList.contains('a-cant')) a.cantidad = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+      else if (e.target.classList.contains('a-precio')) a.precio = num(e.target.value) > 0 ? num(e.target.value) : 0;
+      actualizarSuma();
+    });
+    lista.addEventListener('change', async (e) => {
+      const fila = e.target.closest('.art'); if (!fila) return;
+      const i = +fila.dataset.i, a = arts[i];
+      if (e.target.classList.contains('a-nom') && !hayFoto(a)) buscar(i, true); // al terminar de escribir el artículo, intenta sugerir fotos
+      if (e.target.classList.contains('a-file') && e.target.files[0]) {
+        try { a.img = await reducirImagen(e.target.files[0]); a.quitar = false; prevFila(i); } catch (err) { errorEn(f, err.message); }
+        e.target.value = '';
+      }
+    });
+    lista.addEventListener('click', (e) => {
+      const fila = e.target.closest('.art'); if (!fila) return;
+      const i = +fila.dataset.i, a = arts[i], t = e.target;
+      if (t.closest('.a-subir')) $('.a-file', fila).click();
+      else if (t.closest('.a-buscar')) buscar(i, false);
+      else if (t.closest('.a-quitar')) { a.img = null; a.quitar = true; prevFila(i); }
+      else if (t.closest('.a-del')) { arts.splice(i, 1); dibujarArts(); actualizarSuma(); }
+      else if (t.closest('[data-k]')) elegirSugerencia(i, +t.closest('[data-k]').dataset.k);
+    });
+    q('#c-mas').addEventListener('click', () => {
+      if (arts.length >= 20) return aviso('Máximo 20 artículos por cuenta.', true);
+      arts.push(nuevaArt()); dibujarArts(); const n = $$('.a-nom', lista); n[n.length - 1].focus();
+    });
+    dibujarArts();
+
+    /* --- pagos --- */
     function recalcular(origen) {
       const total = num(q('#c-total').value);
       if (origen === 'n') ultimo = 'n'; else if (origen === 'cuota') ultimo = 'cuota';
@@ -288,62 +368,38 @@
         q('#c-calc').textContent = `${n} ${n === 1 ? 'pago' : 'pagos'} de ${D(cu)}${n > 1 ? ' (el último ' + D(cal[n - 1].monto) + ')' : ''} · terminan el ${L.fechaCorta(cal[n - 1].fecha)}`;
       } else q('#c-calc').textContent = '';
     }
-    q('#c-total').addEventListener('input', () => recalcular());
+    q('#c-total').addEventListener('input', () => { totalTocado = true; recalcular(); });
     q('#c-n').addEventListener('input', () => recalcular('n'));
     q('#c-cuota').addEventListener('input', () => recalcular('cuota'));
     q('#c-primer').addEventListener('input', () => { primerTocado = true; recalcular(); });
     q('#c-frec').addEventListener('change', () => { if (!primerTocado) q('#c-primer').value = L.fechaPago(hoy(), q('#c-frec').value, 1); recalcular(); });
-    recalcular();
-
-    q('#c-subir').addEventListener('click', () => q('#c-file').click());
-    q('#c-file').addEventListener('change', async () => {
-      const file = q('#c-file').files[0]; if (!file) return;
-      try { imgNueva = await reducirImagen(file); quitar = false; prev(); } catch (e) { errorEn(f, e.message); }
-      q('#c-file').value = '';
-    });
-    q('#c-quitar').addEventListener('click', () => { imgNueva = null; quitar = true; prev(); });
-    async function buscar(auto) {
-      const texto = q('#c-art').value.trim();
-      if (!S.imagenesActivas) { if (!auto) aviso('La búsqueda de fotos todavía no está activada. Podés subir una foto con 📷.', true); return; }
-      if (texto.length < 3) { if (!auto) aviso('Escribí primero el nombre del artículo.', true); return; }
-      try {
-        const r = await api('GET', 'imagenes?q=' + encodeURIComponent(texto));
-        if (!r.fotos.length) { q('#c-sug').classList.add('oculto'); if (!auto) aviso('No encontré fotos para “' + texto + '”. Probá con otra palabra o subí una foto.'); return; }
-        q('#c-tira').innerHTML = r.fotos.map((p, i) => `<button type="button" data-i="${i}"><img src="${esc(p.thumb)}" alt="Sugerencia ${i + 1}"></button>`).join('');
-        q('#c-fuente').textContent = r.fuente || 'internet'; q('#c-sug').classList.remove('oculto');
-        q('#c-tira').onclick = async (e) => {
-          const b = e.target.closest('button[data-i]'); if (!b) return;
-          b.style.borderColor = 'var(--acento)';
-          try {
-            const resp = await fetch('/api/imagen-remota', { method: 'POST', headers: { authorization: 'Bearer ' + S.sesion, 'content-type': 'application/json' }, body: JSON.stringify({ url: r.fotos[+b.dataset.i].url }) });
-            if (!resp.ok) throw new Error('No se pudo bajar la foto.');
-            imgNueva = await reducirImagen(await resp.blob()); quitar = false; prev(); q('#c-sug').classList.add('oculto');
-          } catch (err) { errorEn(f, err.message); }
-        };
-      } catch (e) { if (!auto) aviso(e.message, true); }
-    }
-    q('#c-buscar').addEventListener('click', () => buscar(false));
-    q('#c-art').addEventListener('change', () => { if (!hayFoto()) buscar(true); }); // al terminar de escribir el artículo, intenta sugerir fotos
+    recalcular(); actualizarSuma();
 
     $('form', f).addEventListener('submit', async (e) => {
       e.preventDefault();
       const total = num(q('#c-total').value), cu = num(q('#c-cuota').value), primer = q('#c-primer').value;
+      const con = arts.filter((a) => a.nombre.trim());
+      if (!con.length) return errorEn(f, 'Escribí el nombre del artículo.');
       if (!(total > 0)) return errorEn(f, 'Escribí el monto total.');
       if (!(cu > 0)) return errorEn(f, 'Escribí la cantidad de pagos o el monto de cada pago.');
       if (!L.esFecha(primer)) return errorEn(f, 'Elegí la fecha del primer pago.');
       if (L.numPagos(total, cu) > L.MAX_PAGOS) return errorEn(f, 'Son demasiados pagos (máximo ' + L.MAX_PAGOS + ').');
-      const d = { articulo: q('#c-art').value.trim() || 'Artículo', detalle: q('#c-det').value.trim(), total, cuota: cu, frecuencia: q('#c-frec').value, primerPago: primer };
+      const articulos = con.map((a) => ({ id: a.id, nombre: a.nombre.trim(), cantidad: a.cantidad, precio: a.precio, tieneImg: !!hayFoto(a) }));
+      const d = { articulos, detalle: q('#c-det').value.trim(), total, cuota: cu, frecuencia: q('#c-frec').value, primerPago: primer };
       let x = c;
       if (c) Object.assign(c, d);
-      else { x = Object.assign({ id: nuevoId(), clienteId, estado: 'activa', tieneImg: false, creada: Date.now(), abonos: [] }, d); S.cuentas.push(x); }
-      if (imgNueva) { x.tieneImg = true; imgs.set(x.id, imgNueva); } else if (quitar) { x.tieneImg = false; imgs.delete(x.id); }
+      else { x = Object.assign({ id: nuevoId(), clienteId, estado: 'activa', creada: Date.now(), abonos: [] }, d); S.cuentas.push(x); }
+      L.normalizarCuenta(x);
+      for (const a of con) { if (a.img) imgs.set(a.id, a.img); else if (a.quitar) imgs.delete(a.id); }
       f.remove();
       if (c) render(); else ir('cuenta', clienteId, x.id);
       if (await guardar()) {
-        try {
-          if (imgNueva) await api('PUT', 'img/' + x.id, { data: imgNueva });
-          else if (quitar) await api('DELETE', 'img/' + x.id);
-        } catch (err) { aviso('La cuenta se guardó, pero no la foto: ' + err.message, true); }
+        for (const a of con) {
+          try {
+            if (a.img) await api('PUT', 'img/' + a.id, { data: a.img });
+            else if (a.quitar && a.tieneImg) await api('DELETE', 'img/' + a.id);
+          } catch (err) { aviso('La cuenta se guardó, pero no una foto: ' + err.message, true); }
+        }
       }
     });
   }
@@ -388,7 +444,7 @@
     x.font = '24px system-ui,Arial'; x.fillText('COMPROBANTE DE ABONO · Recibo N° ' + a.nro, 40, 110);
     const fila = (y, k, v, grande) => { x.fillStyle = '#6b6b6b'; x.font = '22px system-ui,Arial'; x.fillText(k, 40, y); x.fillStyle = '#222'; x.font = (grande ? 'bold 40px' : 'bold 26px') + ' system-ui,Arial'; x.textAlign = 'right'; x.fillText(v, 680, y + (grande ? 6 : 0)); x.textAlign = 'left'; };
     const recorta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
-    fila(210, 'Cliente', recorta(cli.nombre, 28)); fila(262, 'Artículo', recorta(c.articulo, 28)); fila(314, 'Fecha del abono', L.fechaCorta(a.fecha));
+    fila(210, 'Cliente', recorta(cli.nombre, 28)); fila(262, c.articulos.length > 1 ? 'Artículos' : 'Artículo', recorta(c.articulo, 34)); fila(314, 'Fecha del abono', L.fechaCorta(a.fecha));
     x.fillStyle = '#f0f0f0'; x.fillRect(30, 350, 660, 110); fila(420, 'ABONO RECIBIDO', D(a.monto), true);
     fila(520, 'Total de la cuenta', D(r.total)); fila(572, 'Total abonado', D(r.pagado));
     x.fillStyle = '#222'; x.fillRect(30, 600, 660, 2); fila(660, 'SALDO PENDIENTE', D(r.saldo), true);
@@ -439,7 +495,7 @@
   async function exportar() {
     aviso('Preparando el respaldo…');
     const imagenes = {};
-    for (const c of S.cuentas) if (c.tieneImg) { const d = await cargarImg(c.id); if (d) imagenes[c.id] = d; }
+    for (const c of S.cuentas) for (const a of c.articulos) if (a.tieneImg) { const d = await cargarImg(a.id); if (d) imagenes[a.id] = d; }
     const datos = { app: 'cuentas-clientes', version: 1, fecha: new Date().toISOString(), config: S.config, clientes: S.clientes, cuentas: S.cuentas, imagenes };
     await entregarArchivo(new Blob([JSON.stringify(datos)], { type: 'application/json' }), `cuentas-respaldo-${hoy()}.json`, 'application/json');
   }
@@ -448,14 +504,14 @@
     try { d = JSON.parse(await file.text()); } catch (e) { return aviso('Ese archivo no es un respaldo válido.', true); }
     if (!d || d.app !== 'cuentas-clientes' || !Array.isArray(d.clientes) || !Array.isArray(d.cuentas)) return aviso('Ese archivo no es un respaldo de esta app.', true);
     if (!confirm(`Se van a REEMPLAZAR tus datos actuales por el respaldo (${d.clientes.length} clientes, ${d.cuentas.length} cuentas). ¿Continuar?`)) return;
-    S.clientes = d.clientes; S.cuentas = d.cuentas;
+    S.clientes = d.clientes; S.cuentas = d.cuentas.map(L.normalizarCuenta);
     if (d.config && typeof d.config === 'object') S.config = Object.assign({}, S.config, d.config, { recordatorio: Object.assign({}, S.config.recordatorio, d.config.recordatorio) });
     imgs.clear(); render();
     if (!(await guardar())) return;
     let mal = 0;
-    for (const c of S.cuentas) {
-      const im = d.imagenes && d.imagenes[c.id];
-      if (c.tieneImg && im) { try { await api('PUT', 'img/' + c.id, { data: im }); imgs.set(c.id, im); } catch (e) { mal++; } }
+    for (const c of S.cuentas) for (const a of c.articulos) {
+      const im = d.imagenes && d.imagenes[a.id];
+      if (a.tieneImg && im) { try { await api('PUT', 'img/' + a.id, { data: im }); imgs.set(a.id, im); } catch (e) { mal++; } }
     }
     render(); aviso(mal ? `Respaldo restaurado, pero ${mal} fotos no se pudieron subir.` : 'Respaldo restaurado.', !!mal);
   }
@@ -489,7 +545,7 @@
       const c = cliente(V.clienteId), n = cuentasDe(c.id).length;
       if (n) { const t = prompt(`${c.nombre} tiene ${n} ${n === 1 ? 'cuenta' : 'cuentas'} con sus abonos. Todo se borra para siempre.\nPara confirmar escribí BORRAR:`); if (t == null) return; if (t.trim().toUpperCase() !== 'BORRAR') return aviso('No se borró nada.', true); }
       else if (!confirm(`¿Eliminar a ${c.nombre}?`)) return;
-      S.cuentas.forEach((x) => { if (x.clienteId === c.id) imgs.delete(x.id); });
+      S.cuentas.forEach((x) => { if (x.clienteId === c.id) x.articulos.forEach((a) => imgs.delete(a.id)); });
       S.cuentas = S.cuentas.filter((x) => x.clienteId !== c.id); S.clientes = S.clientes.filter((x) => x.id !== c.id);
       ir('clientes'); guardar();
     },
@@ -504,7 +560,7 @@
     'borrar-cuenta': () => {
       const c = cuenta(V.cuentaId);
       if (!confirm(`¿Eliminar la cuenta “${c.articulo}” con sus ${c.abonos.length} abonos? No se puede deshacer.`)) return;
-      S.cuentas = S.cuentas.filter((x) => x.id !== c.id); imgs.delete(c.id); ir('cliente', c.clienteId); guardar();
+      S.cuentas = S.cuentas.filter((x) => x.id !== c.id); c.articulos.forEach((a) => imgs.delete(a.id)); ir('cliente', c.clienteId); guardar();
     },
     abonar: (el) => { const c = cuenta(el.dataset.id); if (L.resumen(c, hoy()).saldo < 0.005) return aviso('Esta cuenta ya está pagada.'); formAbono(c.id); },
     'editar-abono': (el) => formAbono(V.cuentaId, el.dataset.id),
@@ -552,7 +608,7 @@
     const d = await api('GET', 'datos');
     S.cuenta = d.cuenta; S.correoActivo = d.correoActivo; S.imagenesActivas = d.imagenesActivas; S.rev = d.rev || 0;
     if (d.vacio) { S.clientes = []; S.cuentas = []; S.config = { negocio: d.cuenta.nombre, prefijo: '506', recordatorio: { activo: true, hora: '07:30' } }; }
-    else { S.clientes = d.clientes; S.cuentas = d.cuentas; S.config = d.config; }
+    else { S.clientes = d.clientes; S.cuentas = d.cuentas.map(L.normalizarCuenta); S.config = d.config; }
     estado('');
   }
   function formularioAuth(id, fn) {

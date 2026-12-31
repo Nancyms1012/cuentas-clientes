@@ -98,6 +98,43 @@ ok(!store.has(`u:${uid1}:img:cuenta-0000001`), 'la foto de una cuenta eliminada 
 const con = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [cuenta1] };
 [s, j] = await call('PUT', '/api/datos', con, S(ses1)); ok(s === 200, 'cuenta repuesta');
 
+// ---- varios artículos en una cuenta
+{
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const dos = { ...cuenta1, id: 'cuenta-0000009', articulos: [
+    { id: 'art-perfume-01', nombre: 'Perfume Dior', cantidad: 1, precio: 45000, tieneImg: true },
+    { id: 'art-perfume-02', nombre: 'Perfume Chanel', cantidad: 2, precio: 0, tieneImg: false }], abonos: [] };
+  delete dos.articulo;
+  const con2 = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: [...j.cuentas, dos] };
+  [s] = await call('PUT', '/api/datos', con2, S(ses1)); ok(s === 200, 'guardar cuenta con dos artículos');
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const g = j.cuentas.find((c) => c.id === 'cuenta-0000009');
+  ok(g.articulos.length === 2 && g.articulo === 'Perfume Dior, Perfume Chanel ×2' && g.tieneImg === true, 'el servidor calcula el título de la cuenta');
+  [s] = await call('PUT', '/api/img/art-perfume-01', { data: IMG }, S(ses1)); ok(s === 200, 'foto por artículo');
+  [s] = await call('PUT', '/api/img/art-perfume-02', { data: IMG }, S(ses1)); ok(s === 200, 'foto del segundo artículo');
+  [s] = await call('PUT', '/api/img/art-noexiste-1', { data: IMG }, S(ses1)); ok(s === 404, 'foto de un artículo que no existe');
+  [s] = await call('GET', '/api/img/art-perfume-01', null, S(ses2)); ok(s === 404, 'otra vendedora no ve la foto del artículo');
+  const repetido = JSON.parse(JSON.stringify({ rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas }));
+  repetido.cuentas.find((c) => c.id === 'cuenta-0000009').articulos[1].id = 'art-perfume-01';
+  [s] = await call('PUT', '/api/datos', repetido, S(ses1)); ok(s === 400, 'artículos con id repetido se rechazan');
+  const mucho = JSON.parse(JSON.stringify({ rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas }));
+  mucho.cuentas.find((c) => c.id === 'cuenta-0000009').articulos = Array.from({ length: 21 }, (_, i) => ({ id: 'art-mucho-' + String(i).padStart(2, '0'), nombre: 'x', cantidad: 1 }));
+  [s] = await call('PUT', '/api/datos', mucho, S(ses1)); ok(s === 400, 'máximo 20 artículos');
+  const sinNombre = JSON.parse(JSON.stringify({ rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas }));
+  sinNombre.cuentas.find((c) => c.id === 'cuenta-0000009').articulos[1] = { id: 'art-perfume-02', nombre: '  ', cantidad: 'x' };
+  [s] = await call('PUT', '/api/datos', sinNombre, S(ses1)); ok(s === 200, 'nombre vacío y cantidad rara se normalizan');
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  const a2 = j.cuentas.find((c) => c.id === 'cuenta-0000009').articulos[1]; ok(a2.nombre === 'Artículo' && a2.cantidad === 1, 'valores normalizados');
+  // quitar un artículo borra su foto
+  const sin1 = { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.map((c) => (c.id === 'cuenta-0000009' ? { ...c, articulos: [c.articulos[1]] } : c)) };
+  [s] = await call('PUT', '/api/datos', sin1, S(ses1)); ok(s === 200, 'quitar un artículo');
+  ok(!store.has(`u:${uid1}:img:art-perfume-01`) && store.has(`u:${uid1}:img:art-perfume-02`), 'la foto del artículo quitado se borra y la otra queda');
+  // volver al estado anterior para el resto de las pruebas
+  [, j] = await call('GET', '/api/datos', null, S(ses1));
+  [s] = await call('PUT', '/api/datos', { rev: j.rev, config: j.config, clientes: j.clientes, cuentas: j.cuentas.filter((c) => c.id !== 'cuenta-0000009') }, S(ses1)); ok(s === 200, 'limpiar cuenta de prueba');
+  ok(!store.has(`u:${uid1}:img:art-perfume-02`), 'al borrar la cuenta se borran las fotos de sus artículos');
+}
+
 // ---- Pexels
 [s, j] = await call('GET', '/api/imagenes?q=olla', null, S(ses1)); ok(s === 200 && j.activo === false, 'sin llave de Pexels: desactivado');
 [s] = await call('POST', '/api/imagen-remota', { url: 'https://evil.com/x.jpg' }, S(ses1)); ok(s === 400, 'imagen-remota solo Pixabay/Pexels');
