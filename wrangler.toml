@@ -1,0 +1,22 @@
+name = "cuentas-clientes"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Conserva las variables y secretos creados en el panel de Cloudflare al desplegar
+keep_vars = true
+
+# Archivos estáticos (la app y la página de administración)
+[assets]
+directory = "./public"
+
+# Datos: clientes, cuentas, abonos y fotos
+[[kv_namespaces]]
+binding = "CUENTAS_KV"
+id = "PEGAR_AQUI_EL_ID_DEL_KV"
+
+# Recordatorio diario de cobros por correo: se revisa cada 10 minutos (el código convierte a hora de Costa Rica)
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Secreto requerido (Settings > Variables and Secrets): CLAVE_EDICION
+# Opcionales: RESEND_API_KEY (correos), PEXELS_API_KEY (buscar fotos de artículos)

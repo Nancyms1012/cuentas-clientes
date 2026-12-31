@@ -1,0 +1,143 @@
+'use strict';
+/* Lógica de las cuentas a pagos. La usan el navegador (window.Logica) y el Worker (import), así el correo
+   y la pantalla siempre calculan lo mismo. Todas las fechas son texto AAAA-MM-DD. Moneda: colones. */
+(function (raiz, fabrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrica();
+  else raiz.Logica = fabrica();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const FRECUENCIAS = { semanal: 'Semanal', quincenal: 'Quincenal', mensual: 'Mensual' };
+  const MAX_PAGOS = 400;
+  const r2 = (n) => Math.round((+n || 0) * 100) / 100;
+
+  function partes(f) { const [y, m, d] = String(f).split('-').map(Number); return { y, m, d }; }
+  function iso(y, m, d) { return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10); }
+  function esFecha(f) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return false;
+    const p = partes(f);
+    return iso(p.y, p.m, p.d) === f;
+  }
+  function sumarDias(f, n) { const p = partes(f); return iso(p.y, p.m, p.d + n); }
+  function diasEntre(a, b) { const x = partes(a), y = partes(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 86400000); }
+  /* Fecha del pago número i (0 = el primero). Semanal: cada 7 días. Quincenal: cada 15 días.
+     Mensual: el mismo día de cada mes (si el mes no tiene ese día, el último día del mes). */
+  function fechaPago(primero, frecuencia, i) {
+    if (frecuencia === 'semanal') return sumarDias(primero, 7 * i);
+    if (frecuencia === 'quincenal') return sumarDias(primero, 15 * i);
+    const p = partes(primero);
+    const total = p.m - 1 + i;
+    const y = p.y + Math.floor(total / 12), m = (total % 12) + 1;
+    const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return iso(y, m, Math.min(p.d, ultimo));
+  }
+  function numPagos(total, cuota) {
+    if (!(total > 0) || !(cuota > 0)) return 0;
+    return Math.min(MAX_PAGOS, Math.ceil(total / cuota - 1e-9));
+  }
+  function cuotaPorPagos(total, n) { return n > 0 ? Math.ceil(total / n) : 0; }
+
+  function calendario(c) {
+    const total = r2(c.total), cuota = r2(c.cuota), n = numPagos(total, cuota);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const acum = Math.min(r2(cuota * (i + 1)), total);
+      const antes = Math.min(r2(cuota * i), total);
+      out.push({ n: i + 1, fecha: fechaPago(c.primerPago, c.frecuencia, i), monto: r2(acum - antes), acum });
+    }
+    return out;
+  }
+  function totalAbonado(c) { return r2((c.abonos || []).reduce((s, a) => s + (+a.monto || 0), 0)); }
+
+  /* Estado de una cuenta a una fecha. `corresponde` = lo que debería estar pagado hasta hoy y falta (atrasado + de hoy). */
+  function resumen(c, hoy) {
+    const total = r2(c.total), pagado = totalAbonado(c);
+    const saldo = Math.max(0, r2(total - pagado));
+    let vencido = 0, deHoy = 0, primeraVencida = null, proxima = null;
+    const cuotas = calendario(c).map((q) => {
+      const cubierta = pagado + 0.005 >= q.acum;
+      const falta = cubierta ? 0 : r2(Math.min(q.monto, q.acum - pagado));
+      let estado = 'pendiente';
+      if (cubierta) estado = 'pagada';
+      else if (q.fecha < hoy) estado = 'vencida';
+      else if (q.fecha === hoy) estado = 'hoy';
+      if (estado === 'vencida') { vencido = r2(vencido + falta); if (!primeraVencida) primeraVencida = q.fecha; }
+      if (estado === 'hoy') deHoy = r2(deHoy + falta);
+      const parcial = !cubierta && falta < q.monto - 0.005;
+      const x = Object.assign({}, q, { estado, falta, parcial });
+      if (!cubierta && !proxima) proxima = x;
+      return x;
+    });
+    const cancelada = c.estado === 'cancelada';
+    let estado = 'al-dia';
+    if (cancelada) estado = 'cancelada';
+    else if (saldo < 0.005) estado = 'saldada';
+    else if (vencido > 0) estado = 'atrasada';
+    return {
+      total, pagado, saldo, cuotas, vencido, deHoy, corresponde: r2(vencido + deHoy), proxima,
+      diasAtraso: primeraVencida ? diasEntre(primeraVencida, hoy) : 0, estado,
+      activa: !cancelada && saldo >= 0.005,
+    };
+  }
+
+  /* Cobros que corresponden hasta hoy, de todas las cuentas activas. */
+  function cobros(doc, hoy) {
+    const clientes = new Map(((doc && doc.clientes) || []).map((x) => [x.id, x]));
+    const lista = [];
+    let atrasado = 0, hoyMonto = 0;
+    for (const c of (doc && doc.cuentas) || []) {
+      const cliente = clientes.get(c.clienteId);
+      if (!cliente) continue;
+      const r = resumen(c, hoy);
+      if (!r.activa || r.corresponde < 0.005) continue;
+      atrasado = r2(atrasado + r.vencido); hoyMonto = r2(hoyMonto + r.deHoy);
+      lista.push({ cuenta: c, cliente, r });
+    }
+    lista.sort((a, b) => b.r.diasAtraso - a.r.diasAtraso || a.cliente.nombre.localeCompare(b.cliente.nombre));
+    return { lista, atrasado, hoy: hoyMonto, total: r2(atrasado + hoyMonto) };
+  }
+
+  function dinero(n) { return '₡' + r2(n).toLocaleString('es-CR', { maximumFractionDigits: 2 }); }
+  function fechaCorta(f) { if (!esFecha(f)) return ''; const p = partes(f); return `${String(p.d).padStart(2, '0')}/${String(p.m).padStart(2, '0')}/${p.y}`; }
+
+  /* Número para wa.me: solo dígitos; 8 dígitos = número de Costa Rica (se antepone el prefijo). */
+  function telefonoWa(tel, prefijo) {
+    let d = String(tel || '').replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.length === 8) d = String(prefijo || '506').replace(/\D/g, '') + d;
+    return d.length >= 8 ? d : '';
+  }
+  function enlaceWa(tel, prefijo, texto) {
+    const t = telefonoWa(tel, prefijo);
+    return `https://wa.me/${t}?text=${encodeURIComponent(texto)}`;
+  }
+
+  function textoComprobante(negocio, cliente, cuenta, abono, hoy) {
+    const r = resumen(cuenta, hoy);
+    const L = [`*COMPROBANTE DE ABONO* ✅`, negocio ? `_${negocio}_` : '', ''];
+    L.push(`Recibo N° ${abono.nro || ''}`.trim());
+    L.push(`Cliente: ${cliente.nombre}`);
+    L.push(`Artículo: ${cuenta.articulo}`);
+    L.push(`Fecha del abono: ${fechaCorta(abono.fecha)}`);
+    L.push(`*Abono recibido: ${dinero(abono.monto)}*`, '');
+    L.push(`Total de la cuenta: ${dinero(r.total)}`);
+    L.push(`Total abonado: ${dinero(r.pagado)}`);
+    L.push(`*Saldo pendiente: ${dinero(r.saldo)}*`);
+    if (r.saldo < 0.005) L.push('', '🎉 ¡Su cuenta quedó cancelada en su totalidad!');
+    else if (r.proxima) L.push(`Próximo pago: ${fechaCorta(r.proxima.fecha)} · ${dinero(r.proxima.falta)}`);
+    L.push('', '¡Gracias por su pago!');
+    return L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
+  }
+  function textoEstado(negocio, cliente, cuenta, hoy) {
+    const r = resumen(cuenta, hoy);
+    const L = [`*ESTADO DE CUENTA*`, negocio ? `_${negocio}_` : '', ''];
+    L.push(`Cliente: ${cliente.nombre}`, `Artículo: ${cuenta.articulo}`, `Pago ${(FRECUENCIAS[cuenta.frecuencia] || '').toLowerCase()} de ${dinero(cuenta.cuota)}`, '');
+    const ab = (cuenta.abonos || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.nro || 0) - (b.nro || 0));
+    if (ab.length) { L.push('*Abonos:*'); ab.forEach((a) => L.push(`• ${fechaCorta(a.fecha)}  ${dinero(a.monto)}`)); L.push(''); }
+    else L.push('Todavía no hay abonos.', '');
+    L.push(`Total de la cuenta: ${dinero(r.total)}`, `Total abonado: ${dinero(r.pagado)}`, `*Saldo pendiente: ${dinero(r.saldo)}*`);
+    if (r.vencido > 0) L.push(`Pagos atrasados: ${dinero(r.vencido)}`);
+    if (r.saldo >= 0.005 && r.proxima) L.push(`Próximo pago: ${fechaCorta(r.proxima.fecha)} · ${dinero(r.proxima.falta)}`);
+    return L.join('\n');
+  }
+
+  return { FRECUENCIAS, MAX_PAGOS, r2, esFecha, sumarDias, diasEntre, fechaPago, numPagos, cuotaPorPagos, calendario, totalAbonado, resumen, cobros, dinero, fechaCorta, telefonoWa, enlaceWa, textoComprobante, textoEstado };
+});

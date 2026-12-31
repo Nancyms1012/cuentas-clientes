@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- iPhone: "Agregar a pantalla de inicio" la abre como app, sin barras de Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuentas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Cuentas de Clientes</title>
+<script src="modo.js?v=1"></script>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<!-- Entrada: entrar, crear cuenta, olvidé mi contraseña, contraseña nueva -->
+<div id="login" class="centro oculto">
+  <div class="tarjeta">
+    <h1>Cuentas de Clientes</h1>
+
+    <form id="f-entrar" class="auth">
+      <p class="nota">Entrá con tu correo y contraseña.</p>
+      <input type="email" id="e-email" placeholder="Correo" autocomplete="username" required>
+      <input type="password" id="e-clave" placeholder="Contraseña" autocomplete="current-password" required>
+      <p class="error"></p>
+      <button class="btn ancho" type="submit">Entrar</button>
+      <p class="links"><a href="#" data-ir="f-crear">Crear cuenta</a> · <a href="#" data-ir="f-olvido">¿Olvidaste tu contraseña?</a></p>
+    </form>
+
+    <form id="f-crear" class="auth oculto">
+      <p class="nota">Necesitás un código de invitación.</p>
+      <input type="text" id="r-codigo" placeholder="Código de invitación" autocapitalize="characters" autocomplete="off" maxlength="12" required>
+      <input type="text" id="r-nombre" placeholder="Tu nombre o el de tu negocio" maxlength="60" required>
+      <input type="email" id="r-email" placeholder="Correo" autocomplete="username" required>
+      <input type="password" id="r-clave" placeholder="Contraseña (mínimo 8)" autocomplete="new-password" minlength="8" required>
+      <p class="error"></p>
+      <button class="btn ancho" type="submit">Crear cuenta</button>
+      <p class="links"><a href="#" data-ir="f-entrar">Ya tengo cuenta</a></p>
+    </form>
+
+    <form id="f-olvido" class="auth oculto">
+      <p class="nota">Te mandamos un enlace a tu correo para elegir una contraseña nueva.</p>
+      <input type="email" id="o-email" placeholder="Correo" autocomplete="username" required>
+      <p class="error"></p>
+      <button class="btn ancho" type="submit">Enviar enlace</button>
+      <p class="links"><a href="#" data-ir="f-entrar">Volver</a></p>
+    </form>
+
+    <form id="f-reset" class="auth oculto">
+      <p class="nota">Elegí tu contraseña nueva.</p>
+      <input type="password" id="n-clave" placeholder="Contraseña nueva (mínimo 8)" autocomplete="new-password" minlength="8" required>
+      <p class="error"></p>
+      <button class="btn ancho" type="submit">Guardar y entrar</button>
+    </form>
+  </div>
+</div>
+
+<!-- La app -->
+<div id="app" class="oculto">
+  <header class="top">
+    <button class="atras oculto" id="btn-atras" aria-label="Volver">‹</button>
+    <h1 id="titulo">Cuentas</h1>
+    <span id="guardado"></span>
+  </header>
+  <main id="contenido"></main>
+  <nav class="inferior" id="nav">
+    <button data-vista="hoy" class="activa"><span>📅</span>Hoy<b class="badge oculto" id="b-hoy"></b></button>
+    <button data-vista="clientes"><span>📁</span>Clientes</button>
+    <button data-vista="ajustes"><span>⚙️</span>Ajustes</button>
+  </nav>
+</div>
+<div id="modales"></div>
+
+<script src="logica.js?v=1"></script>
+<script src="ver-clave.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

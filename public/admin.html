@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Administración · Cuentas de Clientes</title>
+<script src="modo.js?v=1"></script>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body style="padding-bottom:1rem">
+<header class="top"><h1>Administración</h1><a href="/" style="font-size:.85rem">Ir a la app</a></header>
+<main>
+  <div id="a-login" class="tarjeta oculto">
+    <h2>Clave de administradora</h2>
+    <p class="nota">Es el secreto CLAVE_EDICION de Cloudflare.</p>
+    <form id="a-form"><input type="password" id="a-clave" placeholder="Clave" autocomplete="current-password" required>
+      <p class="error" id="a-error"></p><button class="btn" type="submit">Entrar</button></form>
+  </div>
+  <div id="a-app" class="oculto">
+    <div class="tarjeta">
+      <h2>Invitaciones</h2>
+      <p class="nota">Cada código sirve para crear una sola cuenta.</p>
+      <div class="fila"><input type="text" id="inv-nota" placeholder="Para quién (ej: Laura)" maxlength="80" style="flex:1"><button class="btn chico" id="inv-crear">Crear código</button></div>
+      <div id="inv-nuevo" class="oculto" style="margin-top:.8rem;background:var(--acento-claro);border-radius:10px;padding:.7rem">
+        <b>✅ Código creado:</b>
+        <div id="inv-nuevo-codigo" style="font-family:monospace;font-size:1.6rem;font-weight:700;letter-spacing:.1em"></div>
+        <button class="btn chico" id="inv-copiar">Copiar mensaje para WhatsApp</button>
+      </div>
+      <div id="inv-lista" style="margin-top:.6rem"></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Cuentas</h2><div id="u-lista"></div>
+      <p class="nota">Una cuenta recién creada puede tardar hasta un minuto en aparecer.</p>
+      <button class="btn chico sec" id="u-actualizar">Actualizar</button>
+    </div>
+    <div class="tarjeta"><h2>Servicios</h2><p class="nota" id="a-servicios"></p></div>
+    <p><button class="btn chico sec" id="a-salir">Salir de administración</button></p>
+  </div>
+</main>
+<div id="a-aviso" class="toast oculto"></div>
+<script src="ver-clave.js?v=1"></script>
+<script src="admin.js?v=1"></script>
+</body>
+</html>
