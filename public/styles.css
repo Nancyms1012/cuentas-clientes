@@ -22,11 +22,13 @@ header.top .atras{border:0;background:var(--acento-claro);color:var(--acento-osc
 #guardado{font-size:.78rem;color:var(--gris)}
 #guardado.mal{color:var(--rojo);font-weight:700}
 main{max-width:720px;margin:0 auto;padding:1rem}
-.cabecera{position:sticky;top:0;z-index:6;background:var(--sup);border-bottom:1px solid var(--borde)}
+.cabecera{position:sticky;top:0;z-index:6;background:var(--sup);border-bottom:0}
 .cabecera header.top{position:static;border-bottom:0}
-nav.tabs{display:flex;background:var(--sup)}
-nav.tabs button{flex:1;padding:.7rem .25rem;border:0;border-bottom:3px solid transparent;background:none;color:var(--gris);font-weight:600;font-size:.95rem;cursor:pointer}
-nav.tabs button.activa{color:var(--acento-osc);border-bottom-color:var(--acento)}
+.cabecera .badge{background:var(--rojo);color:#fff}
+nav.tabs{display:flex;gap:.4rem;padding:.55rem .7rem 0;background:var(--sup);border-bottom:2px solid var(--acento);overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav.tabs button{flex:1 0 auto;padding:.65rem 1rem;border:1px solid var(--borde);border-bottom:0;border-radius:10px 10px 0 0;background:var(--acento-claro);color:var(--gris);font-weight:700;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;cursor:pointer;margin-bottom:-2px}
+nav.tabs button.activa{background:var(--acento);border-color:var(--acento);color:var(--sup)}
+[data-modo=oscuro] nav.tabs button.activa{color:#111}
 .badge{display:inline-block;background:var(--rojo);color:#fff;border-radius:999px;font-size:.68rem;min-width:18px;padding:0 5px;margin-left:3px;line-height:18px}
 
 .btn{display:inline-block;border:0;border-radius:999px;padding:.6rem 1.1rem;background:var(--acento);color:var(--sup);font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
