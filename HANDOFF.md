@@ -6,7 +6,7 @@ Leer primero. Repo `Nancyms1012/cuentas-clientes` (rama `main`; push directo = d
 App para vendedoras que venden a pagos (idea de Nancy, dic 2026). Mismo modelo que Agenda de Citas: varias cuentas, código de invitación de un solo uso que genera Nancy en `/admin.html`. UI en español (voseo). Nancy no puede instalar software: todo por GitHub web y el panel de Cloudflare.
 
 ## Estado (31 dic 2026)
-Construida y probada en el sandbox con KV simulado y jsdom. **Todavía NO desplegada.** Nunca se vio en un celular ni en un navegador real (el Playwright del sandbox se colgó): hay que revisar el aspecto en un iPhone/Android real.
+Construida y probada en el sandbox con KV simulado y jsdom. **KV creado (ID en wrangler.toml); falta conectar el Worker y los secretos.** Nunca se vio en un celular ni en un navegador real (el Playwright del sandbox se colgó): hay que revisar el aspecto en un iPhone/Android real.
 
 ## Pasos de Nancy para publicarla
 1. Cloudflare > Storage & Databases > KV > **Create** un namespace llamado `CUENTAS_KV`. Copiar su **ID** y pegarlo en `wrangler.toml` (línea `id = "PEGAR_AQUI_EL_ID_DEL_KV"`). No reutilizar `AGENDA_KV`.

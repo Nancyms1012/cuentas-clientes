@@ -12,7 +12,7 @@ directory = "./public"
 # Datos: clientes, cuentas, abonos y fotos
 [[kv_namespaces]]
 binding = "CUENTAS_KV"
-id = "PEGAR_AQUI_EL_ID_DEL_KV"
+id = "1942c0f4123043e4a73975ff24933e9f"
 
 # Recordatorio diario de cobros por correo: se revisa cada 10 minutos (el código convierte a hora de Costa Rica)
 [triggers]
